@@ -1,16 +1,12 @@
 ---
 title: Heart cells
-area: Molecules and cells
-line: "Congenital heart defect, Stanford"
+line: "Studying a heart defect cell by cell"
 order: 6
-place: "Sean Wu Lab, Stanford University"
-dates: "April 2024 to May 2025"
-result: "Researched 100+ candidate genes for a congenital heart defect."
+place: "Sean Wu Lab, Stanford"
+dates: "2024 to 2025"
+result: "Researched 100+ genes that may play a part in a heart defect."
+why: "In hypoplastic left heart syndrome, the left side of the heart does not fully form before birth."
 slider: { label: "Sort the cells into groups", from: "Mixed", to: "Sorted" }
 ---
 
-**Problem.** In hypoplastic left heart syndrome (HLHS), the left side of the heart does not fully develop. Which cells and genes are involved?
-
-**What I did.** I analyzed single-cell RNA sequencing data to study how cells cluster in HLHS.
-
-**Result.** I researched 100+ candidate genes for a possible link to HLHS and their roles in biological pathways.
+I used single-cell RNA sequencing data to see how heart cells group together in this condition. Then I looked into 100+ candidate genes and the biological pathways they belong to.

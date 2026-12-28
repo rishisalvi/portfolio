@@ -23,28 +23,27 @@
     "breast-imaging": {
       "file": "breast-imaging",
       "heat": [
-        0.404,
-        -0.053,
-        0.059
+        0.0,
+        0.0,
+        0.0
       ],
-      "radius": 0.42,
+      "radius": 1,
       "stretch": [
         1,
-        0.3,
+        1,
         1
       ],
-      "tilt": 30,
-      "yaw": -0.45,
+      "tilt": 0,
+      "yaw": -0.25,
       "flat": true,
-      "second": "breast-imaging-2",
-      "rest": 1
+      "parts": true
     },
     "chest-x-rays": {
       "file": "chest-x-rays",
       "heat": [
-        0.717,
-        -0.305,
-        0.615
+        0.758,
+        -0.202,
+        0.663
       ],
       "radius": 0.55,
       "stretch": [
@@ -56,14 +55,15 @@
       "yaw": -0.15,
       "flat": false,
       "second": "chest-x-rays-2",
-      "rest": 1
+      "rest": 1,
+      "breathes": true
     },
     "synthetic-x-rays": {
       "file": "chest-x-rays",
       "heat": [
-        0.717,
-        -0.305,
-        0.615
+        0.758,
+        -0.202,
+        0.663
       ],
       "radius": 0.55,
       "stretch": [

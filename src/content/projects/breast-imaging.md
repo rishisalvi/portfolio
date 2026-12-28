@@ -1,16 +1,11 @@
 ---
 title: Breast imaging
-area: Medical imaging
-line: "Outlining tissue in 676K+ scans"
+line: "Mapping the parts of a mammogram"
 order: 1
-place: "Gevaert Lab, Stanford University"
-dates: "April 2024 to present"
-result: "Outlined breast tissue in 676K+ scans for cancer research."
-slider: { label: "Separate the layers of the scan", from: "One scan", to: "Four layers" }
+place: "Gevaert Lab, Stanford"
+dates: "2024 to now"
+result: "Mapped the parts of 676K+ mammograms."
+why: "Before a mammogram can be measured, you need to know which part of it is breast and which part is chest muscle."
 ---
 
-**Problem.** The lab needed masks that separate breast tissue from the chest muscle, and 676K+ scans are too many to outline by hand.
-
-**What I did.** I curated 800+ masks, trained a SegFormer model on them, then ran it across the full collection.
-
-**Result.** On the test set the model reached a Dice score of 0.90 for breast and 0.83 for the pectoralis muscle. The whole lab can use the masks in its breast cancer research.
+I curated 800+ masks and trained a SegFormer model to draw the outlines by itself. Then I ran it on the lab's full collection of 676K+ images, so others in the lab can use the masks in their breast cancer research.

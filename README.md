@@ -1,24 +1,20 @@
-# rishi-salvi-portfolio
+# Rishi Salvi
 
-Personal site of Rishi Salvi. Built with Astro and Three.js.
+The code behind my personal site: eight projects drawn as stacks of contour lines. A beating heart turns into breathing lungs, a mammogram, a protein with a drug sliding into it, and more. Drag a shape to turn it, click it to send a pulse through it, and use the control beside each project to change it.
+
+I'm interested in tools that catch disease earlier, support better decisions and make good care easier to reach.
+
+**Find me:** [email](mailto:rishi.salvi@berkeley.edu) · [LinkedIn](https://linkedin.com/in/rishi-salvi) · [resume](public/files/rishi-salvi-resume.pdf)
+
+**Papers**
+- [An Explainable CNN-BiGRU Model for Arrhythmia Classification from ECG Signals](https://ieeexplore.ieee.org/abstract/document/10771053)
+- [Detecting Sinus Bradycardia From ECG Signals Using Signal Processing and Machine Learning](https://ieeexplore.ieee.org/abstract/document/10504361)
+
+## Run it
 
 ```sh
 npm install
-npm run dev      # local site
-npm test         # heartbeat timing and shape data
-npm run build    # static site in dist/
+npm run dev
 ```
 
-- `src/content/projects/`: one Markdown file per project. Edit text here.
-- `src/pages/index.astro`: the page, including papers, posters, experience and about.
-- `src/scripts/contours.ts`: draws the stacked contour lines and changes one shape into another.
-- `src/scripts/ecg.ts`: timing of the heartbeat and its ECG trace.
-- `scripts/slice.py`: turns 3D models into the contour data in `public/shapes/`. Needs the HuBMAP models in `meshes/`.
-- `scripts/stills.mjs`: saves the still images used when 3D is unavailable or motion is reduced.
-
-## Credits
-
-Heart, blood vessel and lung shapes are adapted from the
-[HuBMAP Human Reference Atlas 3D Reference Object Library](https://humanatlas.io/3d-reference-library)
-(Kristen Browne, Heidi Schlehlein), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-Parts were joined, smoothed and sliced into contour lines.
+Project text is in `src/content/projects`, one file each. The drawings are in `src/scripts/contours.ts`.

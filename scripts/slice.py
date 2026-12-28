@@ -107,31 +107,44 @@ def resample(ring, smooth=1.2):
     return np.stack([np.convolve(np.r_[c[-4:], c, c[:4]], k, 'valid') for c in r.T], axis=1)
 
 
-def tissue():
-    """An abstract scan, not an organ outline: four thin contour maps lying together, then lifted apart."""
-    rng = np.random.default_rng(8)
-    x, z = np.meshgrid(np.linspace(-1.75, 1.75, 420), np.linspace(-1.3, 1.3, 320))
-    plate = np.exp(-((np.abs(x) / 1.6) ** 10 + (np.abs(z) / 1.12) ** 10))
-    common = [(*rng.uniform((-1.2, -0.7), (1.2, 0.7)), rng.uniform(0.2, 0.42), rng.uniform(0.3, 0.7)) for _ in range(9)]
-    sheets = []
-    for k in range(STRANDS):
-        field = 0.3 * plate
-        for cx, cz, size, height in common:  # neighbouring layers resemble each other
-            dx, dz, dh = rng.normal(0, 0.09, 3)
-            field = field + (height + dh) * np.exp(-(((x - cx - dx) / size) ** 2 + ((z - cz - dz) / size / 0.7) ** 2))
-        field = field * plate
-        gen = contourpy.contour_generator(x, z, field)
-        loops = []
-        for h in np.linspace(0.06, field.max() * 0.97, 26):
-            whole = unary_union([Polygon(l).buffer(0) for l in gen.lines(h) if len(l) > 12])
-            for p in getattr(whole, 'geoms', [whole]):
-                if p.area > 0.004:
-                    loops.append(np.insert(resample(p.exterior.coords, 1.6), 1, h * 0.09, axis=1))
-        assert len(loops) <= LEVELS
-        sheets.append([loops[i * len(loops) // LEVELS] for i in range(LEVELS)])
-    flat = np.array([sheets[k][i] for i in range(LEVELS) for k in range(STRANDS)])
-    lift = np.tile(np.arange(STRANDS)[::-1] - 1.5, LEVELS)[:, None, None] * [0, 1, 0]
-    return flat + lift * 0.09, (0.6, 0, 0.1), flat + lift * 0.42
+def mammogram():
+    """A flat side-view mammogram as a map of its parts. Each strand is one part: breast, glandular tissue, chest muscle, film edge."""
+    wall = -0.72
+    y = np.linspace(-0.86, 0.92, 200)
+    t = np.clip((y + 0.14) / 0.74, -1, 1)
+    curve = 1.12 * np.clip(1 - np.abs(t) ** 2.3, 0, 1) ** 0.62
+    curve = np.maximum(curve, np.interp(y, [-0.1, 0.92], [0.95, 0.5]) * (y > -0.1))
+    breast = Polygon([(wall, y[0]), *zip(wall + curve, y), (wall, y[-1])]).buffer(0.12).buffer(-0.24).buffer(0.12)
+    film = Polygon([(wall, -1), (0.72, -1), (0.72, 1), (wall, 1)])
+    breast = breast.intersection(film)
+    bend = np.linspace(0, 1, 40)
+    muscle = Polygon([(wall, 0.92), *zip(wall + 0.5 * (1 - bend) ** 0.8, 0.92 - 1.12 * bend)]).intersection(breast)
+
+    gx, gy = np.meshgrid(np.linspace(wall, 0.72, 300), np.linspace(-1, 1, 400))
+    field = np.zeros_like(gx)
+    for cx, cy, sx, sy, h in ((-0.2, -0.12, 0.24, 0.2, 1), (0.02, -0.02, 0.17, 0.11, 0.6), (-0.02, -0.28, 0.17, 0.1, 0.55),
+                              (-0.36, 0.1, 0.13, 0.16, 0.45), (-0.38, -0.36, 0.14, 0.12, 0.5), (-0.1, 0.16, 0.12, 0.1, 0.4)):
+        field += h * np.exp(-((gx - cx) / sx) ** 2 - ((gy - cy) / sy) ** 2)
+    field += 0.08 * np.sin(gx * 23 + gy * 9) * np.sin(gy * 19 - gx * 7) * np.clip(field, 0, 1)
+    gen = contourpy.contour_generator(gx, gy, field)
+
+    def outlines(shape):
+        return [ring for p in getattr(shape, 'geoms', [shape]) if p.area > 0.002 for ring in (p.exterior, *p.interiors)]
+
+    gland = unary_union([Polygon(l).buffer(0) for l in gen.lines(0.32) if len(l) > 12]).intersection(breast.difference(muscle.buffer(0.03)))
+    fat = breast.difference(unary_union([muscle, gland]))
+    parts = [
+        [o for d in np.arange(0, 0.4, 0.03) for o in outlines(fat.buffer(-d))],
+        [o for h in np.linspace(0.32, field.max() * 0.96, 17) for o in outlines(
+            unary_union([Polygon(l).buffer(0) for l in gen.lines(h) if len(l) > 12]).intersection(gland))],
+        [o for d in np.arange(0, 0.3, 0.021) for o in outlines(muscle.buffer(-d))],
+        [film.exterior],
+    ]
+    print('mammogram loops', [len(p) for p in parts])
+    parts = [[resample(o.coords, 0.8) for o in p] for p in parts]
+    assert max(map(len, parts)) <= LEVELS
+    flat = np.array([p[i * len(p) // LEVELS] for i in range(LEVELS) for p in parts])
+    return np.stack([flat[..., 0], flat[..., 1], np.zeros(flat.shape[:2])], axis=2), (0, 0, 0)
 
 
 ANGLES = np.linspace(0, 2 * np.pi, POINTS, endpoint=False)
@@ -291,13 +304,14 @@ def main():
 
     empty = solid(lungs)
     middle = empty.mean((0, 1))
-    full = (empty - middle) * [1.09, 1.0, 1.12] + middle
-    full[..., 1] -= 0.10 * np.clip(empty[..., 1].max() - empty[..., 1], 0, None)  # the diaphragm drops
-    chest = save('chest-x-rays', (empty, (0.085, 0.43, 0), full), 0.55, 1.95, 10, -0.15)
-    single = {k: v for k, v in chest.items() if k not in ('second', 'rest')}
+    full = (empty - middle) * [1.13, 1.0, 1.24] + middle
+    full[..., 1] -= 0.2 * np.clip(empty[..., 1].max() - empty[..., 1], 0, None)  # the diaphragm drops
+    chest = save('chest-x-rays', (empty, (0.085, 0.43, 0), full), 0.55, 2.1, 10, -0.15)
+    chest['breathes'] = True
+    single = {k: v for k, v in chest.items() if k not in ('second', 'rest', 'breathes')}
     meta = {
         'ecg': save('ecg', (solid(heart, coronaries), node), 0.4, 2.15, 13, 0.12),
-        'breast-imaging': save('breast-imaging', tissue(), 0.42, 2.1, 30, -0.45, across=True, on_surface=False, stretch=(1, 0.3, 1), flat=True),
+        'breast-imaging': {**save('breast-imaging', mammogram(), 1, 2.05, 0, -0.25, on_surface=False, flat=True), 'parts': True},
         'chest-x-rays': chest,
         'synthetic-x-rays': {**single, 'yaw': 0.0, 'dotted': True, 'rest': 0.5},
         'protein-docking': save('protein-docking', docking(), 0.42, 2.2, 16, -0.3, across=True, on_surface=False),

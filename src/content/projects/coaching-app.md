@@ -1,16 +1,12 @@
 ---
 title: Coaching app
-area: Products and strategy
-line: "Full-stack features for Respiris"
+line: "Helping career coaches and their clients"
 order: 8
-place: "Respiris, software engineering internship"
-dates: "February 2025 to June 2025"
-result: "Built full-stack features for a career coaching app with React and Google APIs."
+place: "Respiris, software internship"
+dates: "2025"
+result: "Built features that connect career coaches with their clients."
+why: "Finding work after a layoff is easier with a coach who can keep up with you."
 slider: { label: "Bring coach and client together", from: "Apart", to: "Together" }
 ---
 
-**Problem.** Respiris supports people looking for work after a layoff. Its coaches needed simpler ways to work with their clients.
-
-**What I did.** I built full-stack features for the companion app, and designed them with the founder and the career coaches.
-
-**Result.** The tools are meant to streamline the work between a coach and a client.
+I built full-stack features for a companion app with React and Google APIs. I designed them with the founder and the coaches who would use them.

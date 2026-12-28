@@ -15,6 +15,10 @@ type Spec = {
   file: string; heat: number[]; radius: number; stretch: number[]; tilt: number; yaw: number; flat: boolean; dotted?: boolean;
   /** The same lines in another state, and which state to settle in: 0 is the first, 1 the second. */
   second?: string; rest?: number;
+  /** Moves between its two states like lungs. */
+  breathes?: boolean;
+  /** Each strand is a separate part that can be lit. */
+  parts?: boolean;
 };
 const specs = data.shapes as Record<ShapeName, Spec>;
 
@@ -22,6 +26,7 @@ const shared = /* glsl */ `
   precision highp float;
   precision highp sampler2D;
   uniform sampler2D uFrom, uTo, uSecond;
+  uniform float uPart; // -1 for shapes without parts
   uniform float uMix, uState, uSettles, uHeart, uWave, uWaveOn, uAspect;
   uniform vec3 uPointer; // screen position and strength
   uniform vec3 uPulse; // screen position and age in seconds
@@ -63,6 +68,11 @@ const shared = /* glsl */ `
     float spot = 1.0 - smoothstep(0.0, uSpot.w, length((heated - uSpot.xyz) * uStretch));
     spot *= mix(1.0 - uState, 1.0, uSettles);
     vHeat = mix(spot, max(spot * 0.45, activation(b)), uWaveOn);
+    if (uPart > -0.5) {
+      float strand = float(loop % ${strands});
+      bool lit = strand == uPart || (uPart == 0.0 && strand == 1.0); // glandular tissue is part of the breast
+      vHeat = lit ? 0.3 + 0.55 * float(loop / ${strands}) / ${levels}.0 : 0.0;
+    }
     vX = b.x;
     at = p;
     vY = p.y;
@@ -218,7 +228,7 @@ export async function start(stage: HTMLElement, { first, onBeat, onState }: Opti
 
   const uniforms = {
     uFrom: { value: to.texture }, uTo: { value: to.texture }, uSecond: { value: second.texture },
-    uMix: { value: 1 }, uState: { value: 0 }, uSettles: { value: 1 }, uAspect: { value: 1 }, uCut: { value: 0 },
+    uMix: { value: 1 }, uState: { value: 0 }, uSettles: { value: 1 }, uAspect: { value: 1 }, uCut: { value: 0 }, uPart: { value: -1 },
     uPointer: { value: new Vector3() }, uPulse: { value: new Vector3(0, 0, 9) }, uHeart: { value: shown === 'ecg' ? 1 : 0 },
     uBeat: { value: new Vector2() }, uWave: { value: 0 }, uWaveOn: { value: 0 },
     uSpot: { value: new Vector4(0, 0, 0, 1) }, uStretch: { value: new Vector3(1, 1, 1) },
@@ -244,7 +254,7 @@ export async function start(stage: HTMLElement, { first, onBeat, onState }: Opti
   let tilt = specs[shown].tilt, yaw = first ? specs[first].yaw : -0.3;
   const turned = new Vector2(), spin = new Vector2(); // by hand: around and over, and how fast it is still turning
   const lean = new Vector2(), leanGoal = new Vector2();
-  let touch = 0, held = false; // held: someone is moving the slider
+  let touch = 0, held = false, part = 0, breath = 0, breaths = 14; // held: someone is moving the slider
   let sway = 0, beat = 0, cycle = 60 / 66, sinceMorph = MORPH, intro = first ? 9 : 0;
   let paused = false, visible = true, dragging = false;
 
@@ -253,6 +263,7 @@ export async function start(stage: HTMLElement, { first, onBeat, onState }: Opti
     uniforms.uSpot.value.set(heat[0], heat[1], heat[2], radius);
     uniforms.uStretch.value.set(stretch[0], stretch[1], stretch[2]);
     uniforms.uSettles.value = specs[name].rest === 0 ? 0 : 1;
+    uniforms.uPart.value = specs[name].parts ? part : -1;
   }
   light(shown);
 
@@ -318,6 +329,7 @@ export async function start(stage: HTMLElement, { first, onBeat, onState }: Opti
       sinceMorph = MORPH;
     }
     uniforms.uState.value = 0;
+    breath = 0;
     shown = name;
     uniforms.uHeatOn.value = 0;
     light(name);
@@ -335,7 +347,11 @@ export async function start(stage: HTMLElement, { first, onBeat, onState }: Opti
     uniforms.uHeart.value += ((shown === 'ecg' ? 1 : 0) - uniforms.uHeart.value) * settle;
     uniforms.uRound.value += ((spec.flat ? 0 : 1) - uniforms.uRound.value) * settle;
     uniforms.uDots.value = spec.dotted && sinceMorph > MORPH / 2 ? 1 : 0;
-    if (current && !held && sinceMorph > MORPH + 0.35) {
+    if (spec.breathes) {
+      if (!paused && sinceMorph > MORPH) breath = (breath + (dt * breaths) / 60) % 1;
+      // In for the first 40% of each breath, out for the rest.
+      uniforms.uState.value = 0.5 - 0.5 * Math.cos(Math.PI * (breath < 0.4 ? breath / 0.4 : 1 + (breath - 0.4) / 0.6));
+    } else if (current && !held && sinceMorph > MORPH + 0.35) {
       const t = Math.min(1, (sinceMorph - MORPH - 0.35) / 1.6);
       uniforms.uState.value = (spec.rest ?? 0) * t * t * (3 - 2 * t);
       if (t < 1 || sinceMorph - dt < MORPH + 1.95) onState?.(current, uniforms.uState.value);
@@ -444,6 +460,12 @@ export async function start(stage: HTMLElement, { first, onBeat, onState }: Opti
     show,
     pause: () => (paused = !paused),
     rate: (bpm: number) => (cycle = 60 / bpm),
+    breathe: (perMinute: number) => (breaths = perMinute),
+    /** Lights one part of a shape that has parts. */
+    light(index: number) {
+      part = index;
+      if (specs[shown].parts) uniforms.uPart.value = part;
+    },
     /** Moves between a shape's two states, 0 to 1. */
     state(value: number) {
       held = true;

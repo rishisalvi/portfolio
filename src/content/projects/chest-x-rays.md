@@ -1,16 +1,13 @@
 ---
 title: Chest X-rays
-area: Medical imaging
-line: "Finding pneumonia, Stanford AIMI"
+line: "Finding pneumonia, and showing where"
 order: 2
-place: "Stanford AIMI, summer research"
-dates: "June 2025"
+place: "Stanford AIMI"
+dates: "Summer 2025"
 result: "Detected pneumonia with a 0.904 AUROC."
-slider: { label: "Take a breath", from: "Breathe out", to: "Breathe in" }
+why: "A yes or no is not enough. It helps to see where on the X-ray the model found something."
 ---
 
-**Problem.** Decide whether a chest X-ray shows pneumonia, and mark where.
+An ensemble of vision transformers decides whether pneumonia is there, and a YOLOv11 detector draws a box around it. I combined the two so that each box reflects how sure the classifier is.
 
-**What I did.** I built an ensemble of vision transformers to classify the image and trained a YOLOv11 detector to box the pneumonia. I then fused the boxes with the classifier's confidence.
-
-**Result.** The ensemble reached a 0.904 AUROC. I was 1 of 48 interns chosen from 1,500+ applicants.
+I did this as 1 of 48 summer interns chosen from 1,500+ applicants.

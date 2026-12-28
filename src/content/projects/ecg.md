@@ -1,18 +1,16 @@
 ---
-title: ECG
-area: Signals
-line: "Two papers on detecting heart rhythm problems"
+title: Heart rhythms
+line: "Two papers on reading an ECG"
 order: 4
-place: "Two IEEE conference papers, sole author"
+place: "Two IEEE conference papers"
 dates: "2024"
-result: "Classified five heart rhythms with 94.44% accuracy."
+result: "Told five heart rhythms apart with 94.44% accuracy."
+why: "An irregular heartbeat is hard to read by eye. A model can be fast, but people need to see why it gave its answer."
 links:
-  - { label: "Arrhythmia paper on IEEE Xplore", href: "https://ieeexplore.ieee.org/abstract/document/10771053" }
-  - { label: "Bradycardia paper on IEEE Xplore", href: "https://ieeexplore.ieee.org/abstract/document/10504361" }
+  - { label: "Rhythm paper", href: "https://ieeexplore.ieee.org/abstract/document/10771053" }
+  - { label: "Bradycardia paper", href: "https://ieeexplore.ieee.org/abstract/document/10504361" }
 ---
 
-**Problem.** An ECG can show a rhythm problem, but a model's answer is hard to trust if it cannot show what it looked at.
+I wrote both papers in high school. The first sorts ECG recordings into five rhythms, then uses LIME to show which parts of the signal led to each answer.
 
-**What I did.** In one paper I built a nine-layer CNN-BiGRU that sorts recordings into five rhythms, and used LIME to show which parts of the signal drove each decision. In the other I detected sinus bradycardia, a resting rate below 60 bpm, from 18 heart rate and waveform features.
-
-**Result.** The five-rhythm model reached 94.44% accuracy and a 0.9933 ROC AUC. The best bradycardia model reached 98% accuracy in 10-fold cross-validation on 50 patients, a small group.
+The second looks for sinus bradycardia, a heart rate that stays under 60 bpm. Its best model reached 98% accuracy, tested on a small group of 50 patients.

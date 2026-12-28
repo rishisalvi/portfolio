@@ -3,7 +3,7 @@ import {
   PerspectiveCamera, RGBAFormat, Scene, ShaderMaterial, ShapeUtils, Vector2, Vector3, Vector4, WebGLRenderer,
 } from 'three';
 import data from '../shapes.json';
-import { squeeze } from './ecg';
+import { nextCycle, squeeze, trace, type Rhythm } from './ecg';
 
 export type ShapeName = keyof typeof data.shapes;
 
@@ -27,7 +27,7 @@ const shared = /* glsl */ `
   precision highp sampler2D;
   uniform sampler2D uFrom, uTo, uSecond;
   uniform float uPart; // -1 for shapes without parts
-  uniform float uMix, uState, uSettles, uHeart, uWave, uWaveOn, uAspect;
+  uniform float uMix, uState, uSettles, uHeart, uWave, uWaveOn, uAspect, uFib, uClock;
   uniform vec3 uPointer; // screen position and strength
   uniform vec3 uPulse; // screen position and age in seconds
   uniform vec2 uBeat; // ventricles, atria
@@ -47,6 +47,9 @@ const shared = /* glsl */ `
     float along = clamp(dot(p - node, apex - node) / dot(apex - node, apex - node), 0.0, 1.0);
     float reach = distance(p, mix(node, apex, along));
     float start = mix(0.02 + 0.09 * distance(p, uSpot.xyz), 0.17 + 0.07 * (1.0 - along) + 0.08 * reach, ventricle);
+    // In fibrillation small waves wander over the atria and never line up.
+    float wander = sin(p.x * 14.0 + uClock * 9.0) * sin(p.y * 17.0 - uClock * 7.0) * sin(p.z * 15.0 + uClock * 11.0);
+    if (uFib > 0.5 && ventricle < 0.5) return smoothstep(0.05, 0.5, wander) * 0.8 * smoothstep(0.62, 0.4, p.y);
     float since = uWave - start;
     return smoothstep(-0.025, 0.0, since) * exp(-max(since, 0.0) / 0.13) * smoothstep(0.62, 0.4, p.y);
   }
@@ -64,6 +67,7 @@ const shared = /* glsl */ `
     float atrium = smoothstep(-0.1, 0.1, p.y) * smoothstep(0.4, 0.2, p.y);
     float squeeze = uHeart * (ventricle * uBeat.x * 0.075 + atrium * uBeat.y * 0.04);
     p.xz *= 1.0 - squeeze;
+    p += uHeart * uFib * atrium * 0.011 * sin(uClock * vec3(41.0, 53.0, 47.0) + p.yzx * 19.0);
     p.y += uHeart * ventricle * uBeat.x * 0.035;
     float spot = 1.0 - smoothstep(0.0, uSpot.w, length((heated - uSpot.xyz) * uStretch));
     spot *= mix(1.0 - uState, 1.0, uSettles);
@@ -157,6 +161,41 @@ const fillVertex = /* glsl */ `
   ${shared}
   void main() { gl_Position = place(gl_VertexID / ${points}, gl_VertexID % ${points}); }
 `;
+// Air drawn over the lungs: dashes that travel in along the airways, and back out the same way.
+const airVertex = /* glsl */ `
+  precision highp float;
+  in vec3 full, ahead, aheadFull;
+  in vec3 info; // place along the path, side, random
+  uniform float uState;
+  uniform vec2 uSize;
+  out float vAlong, vSide, vRandom;
+  void main() {
+    vAlong = info.x; vSide = info.y; vRandom = info.z;
+    vec4 a = projectionMatrix * modelViewMatrix * vec4(mix(position, full, uState), 1.0);
+    vec4 b = projectionMatrix * modelViewMatrix * vec4(mix(ahead, aheadFull, uState), 1.0);
+    vec2 dir = normalize((b.xy / b.w - a.xy / a.w) * uSize + 1e-5);
+    a.xy += vec2(-dir.y, dir.x) * info.y * 1.25 / uSize * a.w;
+    gl_Position = a;
+  }
+`;
+const airFragment = /* glsl */ `
+  precision highp float;
+  uniform float uState, uFlow, uShow; // uFlow: 1 breathing in fastest, -1 breathing out fastest
+  in float vAlong, vSide, vRandom;
+  void main() {
+    float dash = fract(vAlong * 2.2 - uState * 2.6 + vRandom);
+    // The bright end leads in the direction the air is moving.
+    float body = uFlow > 0.0 ? smoothstep(0.62, 0.95, dash) * step(dash, 0.96) : smoothstep(0.38, 0.05, dash) * step(0.04, dash);
+    float ends = smoothstep(0.0, 0.07, vAlong) * smoothstep(1.0, 0.86, vAlong);
+    float alpha = body * ends * smoothstep(0.03, 0.45, abs(uFlow)) * uShow * (1.0 - vSide * vSide * 0.6);
+    // Every path shares the windpipe, so show fewer of them there.
+    if (vAlong < 0.42 && fract(vRandom * 7.0) > 0.4) discard;
+    if (alpha < 0.02) discard;
+    // Fresh air is pale yellow. Used air leaves red and violet.
+    vec3 used = mix(vec3(0.820, 0.286, 0.357), vec3(0.62, 0.36, 0.82), vAlong);
+    gl_FragColor = vec4(uFlow > 0.0 ? vec3(0.984, 0.906, 0.631) : used, alpha);
+  }
+`;
 const fillFragment = /* glsl */ `
   precision highp float;
   uniform float uScan;
@@ -201,17 +240,54 @@ function file(name: string) {
   return files.get(name)!;
 }
 
-type Options = {
+const AIR_STEPS = 48;
+let airFile: Promise<BufferGeometry> | undefined;
+/** Ribbons along every path of air, in both breath states. */
+function airGeometry() {
+  return (airFile ??= fetch('/shapes/air.bin').then(async (response) => {
+    if (!response.ok) throw new Error(`air: ${response.status}`);
+    const raw = new Int16Array(await response.arrayBuffer());
+    const half = raw.length / 2, paths = half / 3 / AIR_STEPS;
+    const names = ['position', 'full', 'ahead', 'aheadFull', 'info'] as const;
+    const out = Object.fromEntries(names.map((n) => [n, new Float32Array(paths * AIR_STEPS * 6)]));
+    const index: number[] = [];
+    for (let path = 0; path < paths; path++)
+      for (let step = 0; step < AIR_STEPS; step++) {
+        // The last point looks back, mirrored, so its ribbon keeps the same direction.
+        const here = (path * AIR_STEPS + step) * 3, last = step === AIR_STEPS - 1;
+        for (const side of [0, 1]) {
+          const v = (path * AIR_STEPS + step) * 2 + side;
+          for (let k = 0; k < 3; k++) {
+            const ahead = (start: number) => (last ? 2 * raw[start + here + k] - raw[start + here - 3 + k] : raw[start + here + 3 + k]) / 16383;
+            out.position[v * 3 + k] = raw[here + k] / 16383;
+            out.full[v * 3 + k] = raw[half + here + k] / 16383;
+            out.ahead[v * 3 + k] = ahead(0);
+            out.aheadFull[v * 3 + k] = ahead(half);
+          }
+          out.info.set([step / (AIR_STEPS - 1), side * 2 - 1, (path * 0.618) % 1], v * 3);
+          if (side && !last) index.push(v - 1, v, v + 1, v, v + 2, v + 1);
+        }
+      }
+    const geometry = new BufferGeometry();
+    for (const n of names) geometry.setAttribute(n, new BufferAttribute(out[n], 3));
+    geometry.setIndex(index);
+    return geometry;
+  }).catch((e) => { airFile = undefined; throw e; }));
+}
+
+export type Options = {
   /** Shape to begin with. Leave out for the turning heart with its opening scan. */
   first?: ShapeName;
-  /** Called every drawn frame with the time inside the current heartbeat. */
-  onBeat?: (t: number, cycle: number, dt: number) => void;
+  /** Called every drawn frame. `height(ago)` is the ECG that many seconds ago. */
+  onBeat?: (height: (ago: number) => number, dt: number) => void;
+  /** Called when a breath turns. */
+  onBreath?: (inward: boolean) => void;
   /** Called while a shape moves to its settled state by itself, so a slider can follow. */
   onState?: (name: ShapeName, state: number) => void;
 };
 
 /** Draws the stacked contour lines. Throws if WebGL or the data is unavailable. */
-export async function start(stage: HTMLElement, { first, onBeat, onState }: Options = {}) {
+export async function start(stage: HTMLElement, { first, onBeat, onBreath, onState }: Options = {}) {
   const renderer = new WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
   const loaded = new Map<string, Loaded>();
   const get = async (key: string) => {
@@ -228,7 +304,7 @@ export async function start(stage: HTMLElement, { first, onBeat, onState }: Opti
 
   const uniforms = {
     uFrom: { value: to.texture }, uTo: { value: to.texture }, uSecond: { value: second.texture },
-    uMix: { value: 1 }, uState: { value: 0 }, uSettles: { value: 1 }, uAspect: { value: 1 }, uCut: { value: 0 }, uPart: { value: -1 },
+    uMix: { value: 1 }, uState: { value: 0 }, uSettles: { value: 1 }, uAspect: { value: 1 }, uCut: { value: 0 }, uFib: { value: 0 }, uClock: { value: 0 }, uFlow: { value: 0 }, uShow: { value: 0 }, uPart: { value: -1 },
     uPointer: { value: new Vector3() }, uPulse: { value: new Vector3(0, 0, 9) }, uHeart: { value: shown === 'ecg' ? 1 : 0 },
     uBeat: { value: new Vector2() }, uWave: { value: 0 }, uWaveOn: { value: 0 },
     uSpot: { value: new Vector4(0, 0, 0, 1) }, uStretch: { value: new Vector3(1, 1, 1) },
@@ -248,14 +324,20 @@ export async function start(stage: HTMLElement, { first, onBeat, onState }: Opti
   }));
   lines.frustumCulled = fills.frustumCulled = false;
   const body = new Group().add(fills, lines);
+  const air = new Mesh(new BufferGeometry(), new ShaderMaterial({
+    uniforms, vertexShader: airVertex, fragmentShader: airFragment, transparent: true, depthTest: false, depthWrite: false, side: 2,
+  }));
+  air.frustumCulled = air.visible = false;
+  air.renderOrder = 1;
+  body.add(air);
   const scene = new Scene().add(body);
   const camera = new PerspectiveCamera(22, 1, 0.1, 50);
 
   let tilt = specs[shown].tilt, yaw = first ? specs[first].yaw : -0.3;
   const turned = new Vector2(), spin = new Vector2(); // by hand: around and over, and how fast it is still turning
   const lean = new Vector2(), leanGoal = new Vector2();
-  let touch = 0, held = false, part = 0, breath = 0, breaths = 14; // held: someone is moving the slider
-  let sway = 0, beat = 0, cycle = 60 / 66, sinceMorph = MORPH, intro = first ? 9 : 0;
+  let touch = 0, held = false, part = 0, breath = 0, breaths = 12, inward: boolean | undefined; // held: someone is moving the slider
+  let sway = 0, beat = 0, count = 0, clock = 0, rhythm: Rhythm = 'normal', cycle = nextCycle(rhythm, 0), lastCycle = cycle, sinceMorph = MORPH, intro = first ? 9 : 0;
   let paused = false, visible = true, dragging = false;
 
   function light(name: ShapeName) {
@@ -266,6 +348,7 @@ export async function start(stage: HTMLElement, { first, onBeat, onState }: Opti
     uniforms.uPart.value = specs[name].parts ? part : -1;
   }
   light(shown);
+  if (specs[shown].breathes) air.geometry = await airGeometry();
 
   function resize() {
     const { clientWidth: w, clientHeight: h } = stage;
@@ -300,6 +383,7 @@ export async function start(stage: HTMLElement, { first, onBeat, onState }: Opti
 
   async function show(name: ShapeName) {
     wanted = name;
+    if (specs[name].breathes) air.geometry = await airGeometry();
     const [next, after] = await Promise.all([get(specs[name].file), get(specs[name].second ?? specs[name].file)]);
     if (wanted !== name || current === name) return;
     current = name;
@@ -340,7 +424,7 @@ export async function start(stage: HTMLElement, { first, onBeat, onState }: Opti
     uniforms.uScan.value = intro < 1.7 ? 1.05 - 2.5 * (intro / 1.7) : -9;
     sinceMorph += dt;
     uniforms.uMix.value = Math.min(1, sinceMorph / MORPH);
-    uniforms.uHeatOn.value = current ? Math.min(1, Math.max(0, (sinceMorph - MORPH) / 0.45)) : 0;
+    uniforms.uHeatOn.value = Math.min(1, Math.max(0, current ? (sinceMorph - MORPH) / 0.45 : (intro - 1.9) / 0.8));
 
     const spec = specs[shown];
     const settle = 1 - Math.exp(-dt * 6);
@@ -350,27 +434,43 @@ export async function start(stage: HTMLElement, { first, onBeat, onState }: Opti
     if (spec.breathes) {
       if (!paused && sinceMorph > MORPH) breath = (breath + (dt * breaths) / 60) % 1;
       // In for the first 40% of each breath, out for the rest.
-      uniforms.uState.value = 0.5 - 0.5 * Math.cos(Math.PI * (breath < 0.4 ? breath / 0.4 : 1 + (breath - 0.4) / 0.6));
+      const turn = Math.PI * (breath < 0.4 ? breath / 0.4 : 1 + (breath - 0.4) / 0.6);
+      uniforms.uState.value = 0.5 - 0.5 * Math.cos(turn);
+      uniforms.uFlow.value = paused ? uniforms.uFlow.value : Math.sin(turn);
+      if (inward !== breath < 0.4) onBreath?.((inward = breath < 0.4));
     } else if (current && !held && sinceMorph > MORPH + 0.35) {
       const t = Math.min(1, (sinceMorph - MORPH - 0.35) / 1.6);
       uniforms.uState.value = (spec.rest ?? 0) * t * t * (3 - 2 * t);
       if (t < 1 || sinceMorph - dt < MORPH + 1.95) onState?.(current, uniforms.uState.value);
     }
+    uniforms.uShow.value = spec.breathes ? Math.min(1, Math.max(0, (sinceMorph - MORPH) / 0.3)) : 0;
+    air.visible = uniforms.uShow.value > 0;
     uniforms.uCut.value = 1.2 - 2.4 * uniforms.uState.value;
     uniforms.uPulse.value.z += dt;
     uniforms.uPointer.value.z += (touch - uniforms.uPointer.value.z) * (1 - Math.exp(-dt * 9));
     uniforms.uWaveOn.value = shown === 'ecg' ? 1 : 0;
-    if (!paused && intro > 1.7) beat = (beat + dt / cycle) % 1;
-    const t = beat * cycle;
-    uniforms.uWave.value = t;
-    uniforms.uBeat.value.set(...squeeze(t, cycle));
-    onBeat?.(t, cycle, paused ? 0 : dt);
+    if (!paused && intro > 1.7) {
+      beat += dt;
+      clock += dt;
+      if (beat >= cycle) {
+        beat -= cycle;
+        lastCycle = cycle;
+        cycle = nextCycle(rhythm, ++count);
+      }
+    }
+    uniforms.uWave.value = beat;
+    uniforms.uClock.value = clock;
+    uniforms.uFib.value = rhythm === 'fibrillation' ? 1 : 0;
+    const [ventricles, atria] = squeeze(beat, cycle, rhythm);
+    // A short gap leaves less time to fill, so the next squeeze is weaker.
+    uniforms.uBeat.value.set(ventricles * Math.min(1.25, Math.max(0.6, lastCycle / 0.7)), atria);
+    onBeat?.((ago) => (ago <= beat ? trace(beat - ago, cycle, rhythm, clock - ago) : trace(lastCycle + beat - ago, lastCycle, rhythm, clock - ago)), paused ? 0 : dt);
 
     // At rest the heart turns all the way round. A chosen shape faces forward and only sways, so it stays readable.
     if (!paused && !dragging) {
       if (current) {
         sway += dt;
-        yaw += (spec.yaw + 0.3 * Math.sin(sway * 0.45) - yaw) * (1 - Math.exp(-dt * 4));
+        yaw += (spec.yaw + 0.2 * Math.sin(sway * 0.45) - yaw) * (1 - Math.exp(-dt * 4));
       } else if (intro > 1.7) yaw += dt * 0.2;
     }
     if (!dragging) {
@@ -381,7 +481,7 @@ export async function start(stage: HTMLElement, { first, onBeat, onState }: Opti
     turned.y = Math.min(1.1, Math.max(-1.1, turned.y));
     lean.lerp(leanGoal, 1 - Math.exp(-dt * 5));
     tilt += (spec.tilt - tilt) * (1 - Math.exp(-dt * 5));
-    body.rotation.set((tilt * Math.PI) / 180 + turned.y + lean.y * 0.14, yaw + turned.x + lean.x * 0.28, 0);
+    body.rotation.set((tilt * Math.PI) / 180 + turned.y + lean.y * 0.14, yaw + turned.x + lean.x * 0.16, 0);
     renderer.render(scene, camera);
   }
 
@@ -459,7 +559,11 @@ export async function start(stage: HTMLElement, { first, onBeat, onState }: Opti
   return {
     show,
     pause: () => (paused = !paused),
-    rate: (bpm: number) => (cycle = 60 / bpm),
+    setRhythm(next: Rhythm) {
+      rhythm = next;
+      count = beat = 0;
+      cycle = lastCycle = nextCycle(rhythm, 0);
+    },
     breathe: (perMinute: number) => (breaths = perMinute),
     /** Lights one part of a shape that has parts. */
     light(index: number) {

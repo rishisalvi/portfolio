@@ -3,6 +3,7 @@ import { getCollection, render } from 'astro:content';
 import '@fontsource-variable/archivo/wdth.css';
 import font from '@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2?url';
 import '../styles.css';
+import { rhythms } from '../scripts/ecg';
 
 const projects = await Promise.all(
   (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order).map(async (p) => ({ ...p, Body: (await render(p)).Content })),
@@ -58,7 +59,7 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Rishi Salvi, Bioengineering and EECS at UC Berkeley</title>
-    <meta name="description" content="Rishi Salvi works on catching disease earlier, supporting better decisions and making good care easier to reach." />
+    <meta name="description" content="Disease leaves clues early. Rishi Salvi teaches computers to find them in scans, heartbeats and proteins." />
     <meta name="theme-color" content="#0B0D12" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />
@@ -80,8 +81,8 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
         <div class="stage"><img class="still" src="/stills/ecg.webp" alt="" loading="lazy" /></div>
 
         <div class="intro">
-          <p>I want to help catch disease earlier, support better decisions and make good care easier to reach.</p>
-          <p class="meta">Bioengineering and EECS, UC Berkeley</p>
+          <p>Disease leaves clues early. I teach computers to find them, so people can act sooner.</p>
+          <p class="meta">Bioengineering and EECS at UC Berkeley. Research at Stanford.</p>
         </div>
 
         <nav class="projects" aria-label="Projects">
@@ -94,7 +95,7 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
               </li>
             ))}
           </ul>
-          <p class="caption" aria-live="polite">Pick a project to see its shape.</p>
+          <p class="caption" aria-live="polite">Pick a project and the heart becomes it.</p>
         </nav>
 
         <div class="controls">
@@ -137,17 +138,22 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
                 )}
                 {p.id === 'chest-x-rays' && (
                   <div class="slide">
+                    <p class="breath" aria-hidden="true">Inhale</p>
                     <label for="breaths">Change the breathing rate</label>
-                    <input id="breaths" type="range" min="6" max="30" value="14" />
-                    <output for="breaths">14 breaths a minute</output>
+                    <input id="breaths" type="range" min="6" max="30" value="12" />
+                    <output for="breaths">12 breaths a minute</output>
                   </div>
                 )}
                 {p.id === 'ecg' && (
                   <div class="rate">
                     <canvas aria-hidden="true"></canvas>
-                    <label for="bpm">Change the heart rate</label>
-                    <input id="bpm" type="range" min="40" max="100" value="72" />
-                    <output for="bpm">72 bpm, normal sinus rhythm</output>
+                    <fieldset class="parts pills">
+                      <legend>Change the rhythm</legend>
+                      {Object.entries(rhythms).map(([id, r]) => (
+                        <label><input type="radio" name="rhythm" value={id} checked={id === 'normal'} /> {r.label}</label>
+                      ))}
+                    </fieldset>
+                    <p class="reading" aria-live="polite"><strong>{rhythms.normal.note}</strong> My model caught {rhythms.normal.caught}% of these.</p>
                   </div>
                 )}
                 <details>
@@ -233,13 +239,13 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
     </footer>
 
     <script>
-      import type { ShapeName } from '../scripts/contours';
-      import { label, trace } from '../scripts/ecg';
+      import type { Options, ShapeName } from '../scripts/contours';
+      import { nextCycle, rhythms, trace, type Rhythm } from '../scripts/ecg';
 
       const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
       /** Connects one drawing to its buttons, and falls back to still images. */
-      function mount(view: HTMLElement, options: { first?: ShapeName; onBeat?: (t: number, cycle: number, dt: number) => void; onState?: (name: ShapeName, state: number) => void } = {}) {
+      function mount(view: HTMLElement, options: Options = {}) {
         const stage = view.querySelector<HTMLElement>('.stage')!;
         const still = stage.querySelector('img')!;
         const flat = () => document.documentElement.classList.add('flat');
@@ -280,9 +286,9 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
         });
       }
 
-      // The heart rate control: the trace and the heart beside it share one clock.
-      const slider = document.querySelector<HTMLInputElement>('#bpm')!;
-      const output = document.querySelector('output[for=bpm]')!;
+      // The rhythm control: the trace and the heart beside it share one clock.
+      let rhythm: Rhythm = 'normal';
+      const reading = document.querySelector('.reading')!;
       const paper = document.querySelector<HTMLCanvasElement>('.rate canvas')!;
       const ink = paper.getContext('2d')!;
       const SPEED = 130; // pixels per second
@@ -304,10 +310,13 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
         ink.stroke();
       }
       function fill() {
-        const cycle = 60 / Number(slider.value);
+        heights = [];
         const n = Math.ceil(paper.clientWidth);
-        // Ends exactly at the end of a beat, where the moving trace takes over.
-        heights = Array.from({ length: n }, (_, i) => trace(cycle - (((n - i) / SPEED) % cycle), cycle));
+        // Built backwards from the end of a beat, where the moving trace takes over.
+        for (let beat = 0; heights.length < n; beat++) {
+          const cycle = nextCycle(rhythm, beat);
+          for (let t = cycle; t > 0 && heights.length < n; t -= 1 / SPEED) heights.unshift(trace(t, cycle, rhythm, heights.length / SPEED));
+        }
         draw();
       }
       new ResizeObserver(() => {
@@ -316,15 +325,17 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
         paper.height = paper.clientHeight * scale;
         fill();
       }).observe(paper);
-      function onBeat(t: number, cycle: number, dt: number) {
+      function onBeat(height: (ago: number) => number, dt: number) {
         carry += dt * SPEED;
         const steps = Math.floor(carry);
         if (!steps) return;
         carry -= steps;
-        for (let i = steps - 1; i >= 0; i--) heights.push(trace((((t - i / SPEED) % cycle) + cycle) % cycle, cycle));
+        for (let i = steps - 1; i >= 0; i--) heights.push(height(i / SPEED));
         heights.splice(0, steps);
         draw();
       }
+      const breathWord = document.querySelector('.breath')!;
+      const onBreath = (inward: boolean) => (breathWord.textContent = inward ? 'Inhale' : 'Exhale');
 
       // Work: the drawing stays put and becomes each project as it scrolls past. Loaded only when it is close.
       const work = document.querySelector<HTMLElement>('.split .view')!;
@@ -333,12 +344,13 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
       new IntersectionObserver((entries, o) => {
         if (!entries.some((e) => e.isIntersecting)) return;
         o.disconnect();
-        working = mount(work, { first: at, onBeat, onState });
+        working = mount(work, { first: at, onBeat, onBreath, onState });
         working.show(at);
-        working.scene.then((s) => s?.rate(Number(slider.value)));
+        working.scene.then((s) => s?.setRhythm(rhythm));
       }, { rootMargin: '500px' }).observe(document.querySelector('.split')!);
       const near = new IntersectionObserver((entries) => {
-        for (const e of entries) if (e.isIntersecting) working?.show((at = e.target.id as ShapeName));
+        for (const e of entries) if (e.isIntersecting) at = e.target.id as ShapeName;
+        working?.show(at);
       }, { rootMargin: '-60% 0px -40% 0px' });
       for (const a of document.querySelectorAll('article')) near.observe(a);
 
@@ -362,13 +374,15 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
           (await working?.scene)?.state(Number(s.value));
         });
 
-      slider.addEventListener('input', async () => {
-        const bpm = Number(slider.value);
-        output.textContent = `${bpm} bpm, ${label(bpm).toLowerCase()}`;
-        const scene = await working?.scene;
-        if (scene) scene.rate(bpm);
-        else fill();
-      });
+      for (const radio of document.querySelectorAll<HTMLInputElement>('[name=rhythm]'))
+        radio.addEventListener('change', async () => {
+          rhythm = radio.value as Rhythm;
+          const note = document.createElement('strong');
+          note.textContent = rhythms[rhythm].note;
+          reading.replaceChildren(note, ` My model caught ${rhythms[rhythm].caught}% of these.`);
+          (await working?.scene)?.setRhythm(rhythm);
+          fill();
+        });
     </script>
   </body>
 </html>

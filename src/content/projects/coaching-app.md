@@ -1,6 +1,6 @@
 ---
 title: Coaching app
-line: "Helping career coaches and their clients"
+line: "Keeping career coaches close to their clients"
 order: 8
 place: "Respiris, software internship"
 dates: "2025"

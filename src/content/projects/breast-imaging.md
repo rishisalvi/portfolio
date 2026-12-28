@@ -1,6 +1,6 @@
 ---
 title: Breast imaging
-line: "Mapping the parts of a mammogram"
+line: "676K+ mammograms, mapped part by part"
 order: 1
 place: "Gevaert Lab, Stanford"
 dates: "2024 to now"

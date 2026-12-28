@@ -1,6 +1,6 @@
 ---
 title: Outreach strategy
-line: "Finding out why messages went missing"
+line: "Why 64% of messages never arrived"
 order: 7
 place: "Phoenix Consulting Group, for CareHive"
 dates: "2026 to now"

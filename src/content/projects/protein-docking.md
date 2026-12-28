@@ -1,6 +1,6 @@
 ---
 title: Protein docking
-line: "Finding drugs that fit E. coli proteins"
+line: "Hunting for drugs that beat E. coli's defenses"
 order: 5
 place: "Synopsys Championship, Honorable Mention"
 dates: "2024 to 2025"

@@ -1,6 +1,6 @@
 ---
 title: Chest X-rays
-line: "Finding pneumonia, and showing where"
+line: "Spotting pneumonia, and pointing to where it hides"
 order: 2
 place: "Stanford AIMI"
 dates: "Summer 2025"

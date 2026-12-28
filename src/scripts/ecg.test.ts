@@ -1,18 +1,35 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { label, squeeze, trace } from './ecg.ts';
+import { nextCycle, rhythms, squeeze, trace, type Rhythm } from './ecg.ts';
 
-test('below 60 bpm is sinus bradycardia, 60 is not', () => {
-  assert.equal(label(59), 'Sinus bradycardia');
-  assert.equal(label(60), 'Normal sinus rhythm');
+const beats = (rhythm: Rhythm) => {
+  let seed = 1;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  return Array.from({ length: 200 }, (_, n) => nextCycle(rhythm, n, random));
+};
+
+test('each rhythm keeps its defining rate', () => {
+  for (const rhythm of Object.keys(rhythms) as Rhythm[]) {
+    const all = beats(rhythm);
+    const bpm = 60 / (all.reduce((a, b) => a + b) / all.length);
+    const varies = Math.max(...all) / Math.min(...all) > 1.2;
+    assert.equal(varies, rhythm === 'irregular' || rhythm === 'fibrillation', rhythm);
+    if (rhythm === 'bradycardia') assert.ok(bpm < 60);
+    else if (rhythm === 'tachycardia') assert.ok(bpm > 100);
+    else if (rhythm !== 'fibrillation') assert.ok(bpm >= 60 && bpm <= 100, `${rhythm} ${bpm}`);
+  }
 });
 
-test('at every allowed rate the beat peaks at R and has settled before the next one', () => {
-  for (let bpm = 40; bpm <= 120; bpm += 5) {
-    const cycle = 60 / bpm;
-    const samples = Array.from({ length: 1000 }, (_, i) => (i / 1000) * cycle);
-    const peak = samples.reduce((a, b) => (trace(b, cycle) > trace(a, cycle) ? b : a));
-    assert.ok(Math.abs(peak - 0.2) < 0.01, `R at ${peak} for ${bpm}`);
-    assert.ok(Math.abs(trace(cycle, cycle)) < 0.05 && squeeze(cycle, cycle)[0] === 0, `${bpm} bpm overlaps`);
-  }
+test('every beat peaks at R and the squeeze ends before the next beat', () => {
+  for (const rhythm of Object.keys(rhythms) as Rhythm[])
+    for (const cycle of beats(rhythm)) {
+      const samples = Array.from({ length: 400 }, (_, i) => (i / 400) * cycle);
+      const peak = samples.reduce((a, b) => (trace(b, cycle, rhythm, b) > trace(a, cycle, rhythm, a) ? b : a));
+      assert.ok(Math.abs(peak - 0.2) < 0.01, `${rhythm} R at ${peak}`);
+      assert.equal(squeeze(cycle, cycle, rhythm)[0], 0, `${rhythm} ${cycle}`);
+    }
+});
+
+test('fibrillation has no organised atrial squeeze', () => {
+  for (let t = 0; t < 0.5; t += 0.01) assert.equal(squeeze(t, 0.6, 'fibrillation')[1], 0);
 });

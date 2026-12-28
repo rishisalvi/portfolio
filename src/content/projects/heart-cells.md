@@ -1,6 +1,6 @@
 ---
 title: Heart cells
-line: "Studying a heart defect cell by cell"
+line: "Tracing a heart defect back to its cells"
 order: 6
 place: "Sean Wu Lab, Stanford"
 dates: "2024 to 2025"

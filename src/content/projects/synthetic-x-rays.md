@@ -1,6 +1,6 @@
 ---
 title: Synthetic X-rays
-line: "Can generated scans teach a model?"
+line: "20,000 X-rays of patients who never existed"
 order: 3
 place: "Synopsys Championship, 1st Award"
 dates: "2025 to 2026"

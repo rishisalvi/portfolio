@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 import trimesh
 import contourpy
+from scipy.interpolate import PchipInterpolator
 from scipy.ndimage import gaussian_filter, grey_closing
 from shapely import MultiLineString, contains_xy, line_merge, prepare, set_precision, unary_union
 from shapely.geometry import Polygon
@@ -17,6 +18,7 @@ from shapely.geometry import Polygon
 ROOT = Path(__file__).parent.parent
 OUT = ROOT / 'public/shapes'
 LEVELS, STRANDS, POINTS = 100, 4, 128
+ANY = (-9, 9)
 
 
 def load(name, parts):
@@ -134,10 +136,10 @@ def mammogram():
     gland = unary_union([Polygon(l).buffer(0) for l in gen.lines(0.32) if len(l) > 12]).intersection(breast.difference(muscle.buffer(0.03)))
     fat = breast.difference(unary_union([muscle, gland]))
     parts = [
-        [o for d in np.arange(0, 0.4, 0.03) for o in outlines(fat.buffer(-d))],
-        [o for h in np.linspace(0.32, field.max() * 0.96, 17) for o in outlines(
+        [o for d in np.arange(0, 0.4, 0.021) for o in outlines(fat.buffer(-d))],
+        [o for h in np.linspace(0.32, field.max() * 0.96, 24) for o in outlines(
             unary_union([Polygon(l).buffer(0) for l in gen.lines(h) if len(l) > 12]).intersection(gland))],
-        [o for d in np.arange(0, 0.3, 0.021) for o in outlines(muscle.buffer(-d))],
+        [o for d in np.arange(0, 0.3, 0.015) for o in outlines(muscle.buffer(-d))],
         [film.exterior],
     ]
     print('mammogram loops', [len(p) for p in parts])
@@ -197,9 +199,9 @@ def docking():
 
 
 def cells():
-    """Cells mixed together, then sorted into groups. Each cell is a small ball cut into five rings."""
+    """Cells mixed together, then sorted into groups. Each cell is a small ball cut into eight rings."""
     rng = np.random.default_rng(4)
-    groups = [(-0.66, 0.42, 0.1, 17), (0.15, 0.7, -0.3, 13), (0.72, 0.1, 0.1, 17), (-0.3, -0.5, 0.35, 18), (0.55, -0.8, -0.2, 14)]
+    groups = [(-0.66, 0.42, 0.1, 11), (0.15, 0.72, -0.3, 8), (0.72, 0.1, 0.1, 11), (-0.3, -0.5, 0.35, 11), (0.55, -0.82, -0.2, 9)]
 
     def place(count, centre, spread_by, taken):
         spots = []
@@ -210,12 +212,12 @@ def cells():
                 spots.append((p, r))
         return spots
 
-    sorted_, sizes = [], rng.uniform(0.085, 0.13, sum(g[3] for g in groups))
+    sorted_, sizes = [], rng.uniform(0.115, 0.175, sum(g[3] for g in groups))
     for *centre, count in groups:
-        sorted_ += place(count, centre, (0.2, 0.19, 0.22), sizes[len(sorted_):])
+        sorted_ += place(count, centre, (0.24, 0.21, 0.26), sizes[len(sorted_):])
     mixed = place(len(sorted_), (0, 0, 0), (0.55, 0.5, 0.45), sizes)
     pairs = [[ring(p[0], p[1] + r * h, p[2], r * np.sqrt(1 - h * h)) for p, r in (m, g)]
-             for h in (0.86, 0.45, 0, -0.45, -0.86) for m, g in zip(mixed, sorted_)]
+             for h in np.cos((np.arange(8) + 0.5) * np.pi / 8) for m, g in zip(mixed, sorted_)]
     pairs.sort(key=lambda pair: -pair[1][0, 1])
     return spread([m for m, _ in pairs]), groups[3][:3], spread([g for _, g in pairs])
 
@@ -224,11 +226,11 @@ THERE_AND_BACK = np.r_[np.linspace(0, 1, POINTS // 2), np.linspace(1, 0, POINTS 
 
 
 def messages():
-    """100 messages leave one sender. 36 land and 64 stop in the air. Then all 100 land."""
+    """Messages leave one sender. 36% land and 64% stop in the air. Then all of them land."""
     turn = np.pi * (3 - np.sqrt(5))
     before, after = [], []
-    for i in range(100):
-        a, reach = i * turn, 0.75 + 0.5 * np.sqrt((i + 0.5) / 100)
+    for i in range(LEVELS * STRANDS):
+        a, reach = i * turn, 0.75 + 0.5 * np.sqrt((i + 0.5) / (LEVELS * STRANDS))
         lands = (i * 36) // 100 != ((i + 1) * 36) // 100
         for paths, end in ((before, 1 if lands else 0.4), (after, 1)):
             u = THERE_AND_BACK * end
@@ -251,6 +253,44 @@ def ripples():
                 loops.append(np.c_[x, y, np.full(POINTS, z)])
         states.append(np.array(loops))
     return states[0], (0, 0.1, 0), states[1]
+
+
+CARINA = np.array([-0.001, 0.522, -0.086])  # where the windpipe splits
+WINDPIPE_TOP = np.array([-0.001, 0.655, -0.07])
+
+
+def windpipe():
+    """The lung model has no windpipe, so this adds one that joins its two main bronchi."""
+    tube = lambda a, b, r: (trimesh.creation.cylinder(radius=r, segment=[a, b], sections=32), ANY)
+    return [tube(WINDPIPE_TOP, CARINA, 0.0095), tube(CARINA + [0, 0.004, 0], [-0.04, 0.5, -0.085], 0.0065), tube(CARINA + [0, 0.004, 0], [0.04, 0.5, -0.087], 0.0065)]
+
+
+def airways(count=8, steps=48):
+    """Paths of air: from outside, down the windpipe, along each real bronchus and on into the lung."""
+    rng = np.random.default_rng(2)
+    scene = trimesh.load(ROOT / 'meshes/3d-vh-f-lung.glb')
+    lobes, tips = {-1: [], 1: []}, []
+    for node in scene.graph.nodes_geometry:
+        if 'bronch' in node and 'pulmonary' not in node and 'cartilage' not in node:
+            T, g = scene.graph[node]
+            v = scene.geometry[g].copy().apply_transform(T).vertices
+            side = int(np.sign(v[:, 0].mean()))
+            if 'lobar' in node:
+                lobes[side].append(v.mean(0))
+            else:
+                tips.append((side, v.mean(0), v[np.argmax(np.linalg.norm(v - CARINA, axis=1))]))
+    paths = []
+    for side, middle, tip in tips:
+        lobe = min(lobes[side], key=lambda p: np.linalg.norm(p - middle))
+        for _ in range(count):
+            out = tip + (tip - lobe) * rng.uniform(0.15, 0.75) + rng.normal(0, 0.008, 3)
+            swirl = rng.normal(0, 0.0045, 3)
+            above = WINDPIPE_TOP + [rng.normal(0, 0.024), rng.uniform(0.018, 0.038), rng.normal(0, 0.014)]
+            knots = np.array([above, WINDPIPE_TOP + swirl, (WINDPIPE_TOP + CARINA) / 2 + swirl, CARINA + swirl + [side * 0.004, 0, 0],
+                              lobe + swirl, middle + swirl, tip + swirl, out])
+            d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(knots, axis=0), axis=1))]
+            paths.append(PchipInterpolator(d / d[-1], knots)(np.linspace(0, 1, steps)))
+    return np.array(paths)
 
 
 def save(name, shape, radius, size, tilt, yaw=0.0, across=False, on_surface=True, stretch=(1, 1, 1), flat=False, rest=1):
@@ -277,9 +317,6 @@ def save(name, shape, radius, size, tilt, yaw=0.0, across=False, on_surface=True
     return {'file': name, 'heat': heat.round(3).tolist(), 'radius': radius, 'stretch': stretch, 'tilt': tilt, 'yaw': yaw, 'flat': flat, **more}
 
 
-ANY = (-9, 9)
-
-
 def main():
     heart = load('3d-vh-f-heart.glb', {'ventricle': ANY, 'atrium': ANY, 'septum': ANY})
     vessels = '3d-vh-f-blood-vasculature.glb'
@@ -302,11 +339,26 @@ def main():
     # Each lung is a set of open patches that only close when joined.
     lungs = [(trimesh.util.concatenate([m for m, _ in lungs if (m.centroid[0] > 0) == left]), ANY) for left in (False, True)]
 
-    empty = solid(lungs)
-    middle = empty.mean((0, 1))
-    full = (empty - middle) * [1.13, 1.0, 1.24] + middle
-    full[..., 1] -= 0.2 * np.clip(empty[..., 1].max() - empty[..., 1], 0, None)  # the diaphragm drops
-    chest = save('chest-x-rays', (empty, (0.085, 0.43, 0), full), 0.55, 2.1, 10, -0.15)
+    empty = solid(lungs + windpipe())
+    middle = np.array([-0.005, 0.48, -0.08])
+
+    def inhale(p, stays):
+        full = (p - middle) * [1.13, 1.0, 1.24] + middle
+        full[..., 1] -= 0.2 * np.clip(0.59 - p[..., 1], 0, None)  # the diaphragm drops
+        return np.where(stays, p, full)
+
+    full = inhale(empty, (np.abs(empty[..., 0].mean(1)) < 0.014)[:, None, None])
+    chest = save('chest-x-rays', (empty, (0.085, 0.43, 0), full), 0.55, 1.88, 8, -0.1)
+    air = airways()
+    # The same centring as the lungs, so the air stays inside them. Air moves with the lung only below the windpipe.
+    both = np.concatenate([empty, full])
+    low, high = both.min((0, 1)), both.max((0, 1))
+    scale = 1.88 / (high - low)[1]
+    moved = air + (inhale(air, False) - air) * np.linspace(-0.6, 1, air.shape[1]).clip(0)[None, :, None]
+    states = np.array([(p - (low + high) / 2) * scale for p in (air, moved)])
+    assert np.abs(states).max() < 2
+    (OUT / 'air.bin').write_bytes((states * 16383).astype('<i2').tobytes())
+    print('air', states.shape, states.max((0, 1, 2)).round(2))
     chest['breathes'] = True
     single = {k: v for k, v in chest.items() if k not in ('second', 'rest', 'breathes')}
     meta = {
@@ -314,10 +366,10 @@ def main():
         'breast-imaging': {**save('breast-imaging', mammogram(), 1, 2.05, 0, -0.25, on_surface=False, flat=True), 'parts': True},
         'chest-x-rays': chest,
         'synthetic-x-rays': {**single, 'yaw': 0.0, 'dotted': True, 'rest': 0.5},
-        'protein-docking': save('protein-docking', docking(), 0.42, 2.2, 16, -0.3, across=True, on_surface=False),
-        'heart-cells': save('heart-cells', cells(), 0.72, 1.95, 14, 0.0, on_surface=False),
-        'outreach': save('outreach', messages(), 0.62, 2.25, 20, 0.0, across=True, on_surface=False, flat=True, rest=0),
-        'coaching-app': save('coaching-app', ripples(), 0.42, 1.9, 34, 0.0, across=True, on_surface=False, flat=True),
+        'protein-docking': save('protein-docking', docking(), 0.42, 2.5, 16, -0.3, across=True, on_surface=False),
+        'heart-cells': save('heart-cells', cells(), 0.72, 2.1, 14, 0.0, on_surface=False),
+        'outreach': save('outreach', messages(), 0.62, 2.45, 20, 0.0, across=True, on_surface=False, flat=True, rest=0),
+        'coaching-app': save('coaching-app', ripples(), 0.42, 2.25, 34, 0.0, across=True, on_surface=False, flat=True),
     }
     (ROOT / 'src/shapes.json').write_text(json.dumps({'levels': LEVELS, 'strands': STRANDS, 'points': POINTS, 'shapes': meta}, indent=2) + '\n')
 

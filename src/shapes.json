@@ -1,0 +1,144 @@
+{
+  "levels": 100,
+  "strands": 4,
+  "points": 128,
+  "shapes": {
+    "ecg": {
+      "file": "ecg",
+      "heat": [
+        -0.39,
+        0.25,
+        0.364
+      ],
+      "radius": 0.4,
+      "stretch": [
+        1,
+        1,
+        1
+      ],
+      "tilt": 13,
+      "yaw": 0.12,
+      "flat": false
+    },
+    "mammograms": {
+      "file": "mammograms",
+      "heat": [
+        0.36,
+        0.223,
+        -0.069
+      ],
+      "radius": 0.39,
+      "stretch": [
+        1,
+        1,
+        1
+      ],
+      "tilt": 48,
+      "yaw": 0.0,
+      "flat": false
+    },
+    "chest-x-rays": {
+      "file": "chest-x-rays",
+      "heat": [
+        0.732,
+        -0.317,
+        0.569
+      ],
+      "radius": 0.55,
+      "stretch": [
+        1,
+        1,
+        1
+      ],
+      "tilt": 10,
+      "yaw": -0.15,
+      "flat": false
+    },
+    "synthetic-x-rays": {
+      "file": "chest-x-rays",
+      "heat": [
+        0.68,
+        0.05,
+        0.3
+      ],
+      "radius": 1.15,
+      "stretch": [
+        1,
+        1,
+        1
+      ],
+      "tilt": 10,
+      "yaw": 0.0,
+      "flat": false,
+      "dotted": true
+    },
+    "proteomics": {
+      "file": "proteomics",
+      "heat": [
+        0.212,
+        0.36,
+        0.982
+      ],
+      "radius": 0.3,
+      "stretch": [
+        1,
+        1,
+        1
+      ],
+      "tilt": 17,
+      "yaw": 0.0,
+      "flat": false
+    },
+    "heart-cells": {
+      "file": "heart-cells",
+      "heat": [
+        -0.355,
+        -0.388,
+        0.354
+      ],
+      "radius": 0.72,
+      "stretch": [
+        1,
+        1,
+        1
+      ],
+      "tilt": 8,
+      "yaw": 0.0,
+      "flat": false
+    },
+    "carehive": {
+      "file": "carehive",
+      "heat": [
+        -0.088,
+        -0.296,
+        0.264
+      ],
+      "radius": 0.36,
+      "stretch": [
+        1,
+        0.42,
+        0.6
+      ],
+      "tilt": 14,
+      "yaw": -0.35,
+      "flat": false
+    },
+    "respiris": {
+      "file": "respiris",
+      "heat": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "radius": 0.62,
+      "stretch": [
+        1,
+        0.6,
+        0.55
+      ],
+      "tilt": 24,
+      "yaw": 0.25,
+      "flat": true
+    }
+  }
+}

@@ -19,13 +19,13 @@ const contact = [
 const papers = [
   {
     title: 'An Explainable CNN-BiGRU Model for Arrhythmia Classification from ECG Signals',
-    venue: '2024 Conference on AI, Science, Engineering, and Technology (AIxSET)', pages: '316–319', short: 'AIxSET 2024',
+    pages: '316–319', short: 'AIxSET 2024',
     finding: 'Five heart rhythms, 94.44% accuracy, with the parts of the signal behind each decision made visible.',
     href: 'https://ieeexplore.ieee.org/abstract/document/10771053',
   },
   {
     title: 'Detecting Sinus Bradycardia From ECG Signals Using Signal Processing and Machine Learning',
-    venue: '2024 IEEE First International Conference on Artificial Intelligence for Medicine, Health and Care (AIMHC)', pages: '44–51', short: 'AIMHC 2024',
+    pages: '44–51', short: 'IEEE AIMHC 2024',
     finding: 'Six models compared on 18 ECG features. The best reached 98% accuracy on 50 patients.',
     href: 'https://ieeexplore.ieee.org/abstract/document/10504361',
   },
@@ -33,22 +33,22 @@ const papers = [
 
 const posters = [
   {
-    title: 'Evaluating Synthetic Data versus Augmented and Non-Augmented Data for AI-Based Classification of Medical Data',
+    title: 'Synthetic data versus augmented data for classifying X-rays and patient records',
     award: 'Synopsys Championship 2026, 1st Award. California Science and Engineering Fair qualifier.',
     file: '/files/synthetic-data-poster-2026',
   },
   {
-    title: 'Countering Antibiotic Resistance with Proteomics Data and Artificial Intelligence-Based Virtual Screening',
+    title: 'Countering antibiotic resistance with protein analysis and virtual drug screening',
     award: 'Synopsys Championship 2025, Honorable Mention.',
     file: '/files/antibiotic-resistance-poster-2025',
   },
 ];
 
 const experience = [
-  ['Sep 2026 – Present', 'Startup Analyst', 'Phoenix Consulting Group, UC Berkeley', 'carehive'],
-  ['Apr 2024 – Present', 'Student Researcher', 'Gevaert Lab, Stanford University', 'mammograms'],
-  ['Jun 2025', 'Summer Research Intern', 'Stanford Center for AI in Medicine and Imaging', 'chest-x-rays'],
-  ['Feb 2025 – Jun 2025', 'Software Engineer Intern', 'Respiris', 'respiris'],
+  ['Sep 2026 – Present', 'Startup Analyst', 'Phoenix Consulting Group, UC Berkeley', 'outreach'],
+  ['Apr 2024 – Present', 'Student Researcher', 'Gevaert Lab, Stanford University', 'breast-imaging'],
+  ['Jun 2025', 'Summer Research Intern', 'Stanford AIMI', 'chest-x-rays'],
+  ['Feb 2025 – Jun 2025', 'Software Engineer Intern', 'Respiris', 'coaching-app'],
   ['Apr 2024 – May 2025', 'Student Researcher', 'Sean Wu Lab, Stanford University', 'heart-cells'],
 ];
 const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
@@ -58,12 +58,12 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Rishi Salvi: AI for healthcare</title>
-    <meta name="description" content="Rishi Salvi builds AI for healthcare. Bioengineering and EECS at UC Berkeley." />
+    <title>Rishi Salvi, Bioengineering and EECS at UC Berkeley</title>
+    <meta name="description" content="Rishi Salvi works on medical images, heart signals and proteins. Bioengineering and EECS at UC Berkeley." />
     <meta name="theme-color" content="#0B0D12" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />
-    <noscript><style>.still { display: block !important; } .controls, .rate { display: none !important; }</style></noscript>
+    <noscript><style>.still { display: block !important; } .controls, .rate, .slide { display: none !important; }</style></noscript>
   </head>
   <body>
     <main>
@@ -81,7 +81,7 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
         <div class="stage"><img class="still" src="/stills/ecg.webp" alt="" loading="lazy" /></div>
 
         <div class="intro">
-          <p>I build AI for healthcare. Bioengineering and EECS at UC Berkeley.</p>
+          <p>I write software that reads scans, heartbeats and proteins. Bioengineering and EECS at UC Berkeley.</p>
           <h2>Published papers</h2>
           <ul>
             {papers.map((p) => <li><a href={p.href}>{p.title}</a> <span>{p.short}</span></li>)}
@@ -107,8 +107,7 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
         </nav>
 
         <div class="controls">
-          <button type="button" data-turn="-0.6">Turn left</button>
-          <button type="button" data-turn="0.6">Turn right</button>
+          <p>Drag to turn it. Click to send a pulse.</p>
           <button type="button" data-pause aria-pressed="false">Pause</button>
         </div>
       </section>
@@ -117,10 +116,9 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
         <h2 class="title" id="work-title">Work</h2>
         <div class="split">
           <div class="view">
-            <div class="stage"><img class="still" src="/stills/mammograms.webp" alt="" loading="lazy" /></div>
+            <div class="stage"><img class="still" src="/stills/breast-imaging.webp" alt="" loading="lazy" /></div>
             <div class="controls">
-              <button type="button" data-turn="-0.6">Turn left</button>
-              <button type="button" data-turn="0.6">Turn right</button>
+              <p>Drag to turn it. Click to send a pulse.</p>
               <button type="button" data-pause aria-pressed="false">Pause</button>
             </div>
           </div>
@@ -130,7 +128,13 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
                 <h3>{p.data.title}</h3>
                 <p class="meta">{p.data.place}<br />{p.data.dates}</p>
                 <p class="result">{p.data.result}</p>
-                <p.Body />
+                {p.data.slider && (
+                  <div class="slide">
+                    <label for={`${p.id}-slider`}>{p.data.slider.label}</label>
+                    <input id={`${p.id}-slider`} type="range" min="0" max="1" step="0.01" value="0" data-state={p.id} />
+                    <p class="ends" aria-hidden="true"><span>{p.data.slider.from}</span><span>{p.data.slider.to}</span></p>
+                  </div>
+                )}
                 {p.id === 'ecg' && (
                   <div class="rate">
                     <canvas aria-hidden="true"></canvas>
@@ -139,6 +143,7 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
                     <output for="bpm">72 bpm, normal sinus rhythm</output>
                   </div>
                 )}
+                <p.Body />
                 {p.data.links.length > 0 && <p class="links">{p.data.links.map((l) => <a href={l.href}>{l.label}</a>)}</p>}
               </article>
             ))}
@@ -153,7 +158,7 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
             <li>
               <h3><a href={p.href}>{p.title}</a></h3>
               <p>{p.finding}</p>
-              <p class="meta">Salvi, R. (2024). {p.title}. <cite>{p.venue}</cite>, {p.pages}.</p>
+              <p class="meta">Salvi, R. (2024). {p.title}. <cite>{p.short}</cite>, {p.pages}.</p>
               <p class="links"><a href={p.href} aria-label={`Read on IEEE Xplore: ${p.title}`}>Read on IEEE Xplore</a></p>
             </li>
           ))}
@@ -182,11 +187,17 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
 
       <section class="block about" id="about" aria-labelledby="about-title">
         <h2 class="title" id="about-title">About</h2>
+        <p class="lead">
+          I'm a Bioengineering and EECS student at UC Berkeley, and I like problems where biology turns into code. So far that has meant{' '}
+          <a href="#breast-imaging">outlining tissue in 676K+ scans</a>, <a href="#ecg">reading rhythms in a heartbeat</a>,{' '}
+          <a href="#protein-docking">docking drugs into bacterial proteins</a> and <a href="#heart-cells">sorting heart cells</a>.
+        </p>
         <div class="facts">
-          <p class="lead">
-            I study Bioengineering and EECS at UC Berkeley, with a 4.0 GPA and an expected graduation in May 2029. Most of my work
-            applies machine learning to medical images, heart signals and proteins.
-          </p>
+          <div>
+            <p>I have done research at Stanford since 2024, and I also work outside the lab: <a href="#outreach">consulting at Berkeley</a> and <a href="#coaching-app">building features at a startup</a>.</p>
+            <p>Away from the keyboard I have a 1st Dan black belt in taekwondo, and I have competed in math and in speech and debate.</p>
+            <p>B.S. expected May 2029. GPA 4.0/4.0.</p>
+          </div>
           <dl>
             <dt>Awards</dt>
             <dd>Synopsys Championship, 1st Award (2026) and Honorable Mention (2025), Biological Science and Engineering</dd>
@@ -195,15 +206,14 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
             <dd>Math Kangaroo, 13th and 14th national rank</dd>
             <dd>John Lewis SVUDL Invitational semifinalist</dd>
             <dd>SVUDL Ryan Mills, 6th place finalist</dd>
-            <dd>Taekwondo, 1st Dan black belt</dd>
           </dl>
           <dl>
             <dt>Languages</dt>
             <dd>Python, Java, C++, R, SQL, Gleam</dd>
-            <dt>Machine learning and medical AI</dt>
-            <dd>PyTorch, TensorFlow, SegFormer, DeepPurpose, GANs, GRUs, ViT, XAI</dd>
-            <dt>Biology and other tools</dt>
-            <dd>Seurat, AutoDock Vina, ITK-SNAP, LabelMe, QuPath, React, Google Colab</dd>
+            <dt>Modeling and imaging</dt>
+            <dd>PyTorch, TensorFlow, SegFormer, DeepPurpose, GANs, GRUs, ViT, ITK-SNAP, LabelMe, QuPath</dd>
+            <dt>Biology and web</dt>
+            <dd>Seurat, AutoDock Vina, React, Google Colab</dd>
           </dl>
         </div>
       </section>
@@ -221,15 +231,13 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
       const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
       /** Connects one drawing to its buttons, and falls back to still images. */
-      function mount(view: HTMLElement, options: { first?: ShapeName; onBeat?: (t: number, cycle: number, dt: number) => void } = {}) {
+      function mount(view: HTMLElement, options: { first?: ShapeName; onBeat?: (t: number, cycle: number, dt: number) => void; onState?: (name: ShapeName, state: number) => void } = {}) {
         const stage = view.querySelector<HTMLElement>('.stage')!;
         const still = stage.querySelector('img')!;
-        const flat = () => view.classList.add('flat');
+        const flat = () => document.documentElement.classList.add('flat');
         const scene = reduced
           ? (flat(), Promise.resolve(undefined))
           : import('../scripts/contours').then((m) => m.start(stage, options)).catch((e) => { console.warn('3D unavailable, showing stills.', e); flat(); });
-        for (const b of view.querySelectorAll<HTMLButtonElement>('[data-turn]'))
-          b.addEventListener('click', async () => (await scene)?.turn(Number(b.dataset.turn)));
         const pause = view.querySelector<HTMLButtonElement>('[data-pause]')!;
         pause.addEventListener('click', async () => (pause.ariaPressed = `${(await scene)?.pause() ?? false}`));
         return {
@@ -311,11 +319,11 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
       // Work: the drawing stays put and becomes each project as it scrolls past. Loaded only when it is close.
       const work = document.querySelector<HTMLElement>('.split .view')!;
       let working: ReturnType<typeof mount> | undefined;
-      let at: ShapeName = 'mammograms';
+      let at: ShapeName = 'breast-imaging';
       new IntersectionObserver((entries, o) => {
         if (!entries.some((e) => e.isIntersecting)) return;
         o.disconnect();
-        working = mount(work, { first: at, onBeat });
+        working = mount(work, { first: at, onBeat, onState });
         working.show(at);
         working.scene.then((s) => s?.rate(Number(slider.value)));
       }, { rootMargin: '500px' }).observe(document.querySelector('.split')!);
@@ -323,6 +331,18 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
         for (const e of entries) if (e.isIntersecting) working?.show((at = e.target.id as ShapeName));
       }, { rootMargin: '-60% 0px -40% 0px' });
       for (const a of document.querySelectorAll('article')) near.observe(a);
+
+      // Each project's slider moves its drawing between two states. The drawing plays it once by itself first.
+      const sliders = new Map([...document.querySelectorAll<HTMLInputElement>('[data-state]')].map((s) => [s.dataset.state, s]));
+      function onState(name: ShapeName, state: number) {
+        const s = sliders.get(name);
+        if (s) s.value = `${state}`;
+      }
+      for (const [name, s] of sliders)
+        s.addEventListener('input', async () => {
+          await working?.show(name as ShapeName);
+          (await working?.scene)?.state(Number(s.value));
+        });
 
       slider.addEventListener('input', async () => {
         const bpm = Number(slider.value);

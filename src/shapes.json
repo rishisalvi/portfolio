@@ -20,29 +20,31 @@
       "yaw": 0.12,
       "flat": false
     },
-    "mammograms": {
-      "file": "mammograms",
+    "breast-imaging": {
+      "file": "breast-imaging",
       "heat": [
-        0.36,
-        0.223,
-        -0.069
+        0.404,
+        -0.053,
+        0.059
       ],
-      "radius": 0.39,
+      "radius": 0.42,
       "stretch": [
         1,
-        1,
+        0.3,
         1
       ],
-      "tilt": 48,
-      "yaw": 0.0,
-      "flat": false
+      "tilt": 30,
+      "yaw": -0.45,
+      "flat": true,
+      "second": "breast-imaging-2",
+      "rest": 1
     },
     "chest-x-rays": {
       "file": "chest-x-rays",
       "heat": [
-        0.732,
-        -0.317,
-        0.569
+        0.717,
+        -0.305,
+        0.615
       ],
       "radius": 0.55,
       "stretch": [
@@ -52,16 +54,18 @@
       ],
       "tilt": 10,
       "yaw": -0.15,
-      "flat": false
+      "flat": false,
+      "second": "chest-x-rays-2",
+      "rest": 1
     },
     "synthetic-x-rays": {
       "file": "chest-x-rays",
       "heat": [
-        0.68,
-        0.05,
-        0.3
+        0.717,
+        -0.305,
+        0.615
       ],
-      "radius": 1.15,
+      "radius": 0.55,
       "stretch": [
         1,
         1,
@@ -70,31 +74,34 @@
       "tilt": 10,
       "yaw": 0.0,
       "flat": false,
-      "dotted": true
+      "dotted": true,
+      "rest": 0.5
     },
-    "proteomics": {
-      "file": "proteomics",
+    "protein-docking": {
+      "file": "protein-docking",
       "heat": [
-        0.212,
-        0.36,
-        0.982
+        0.07,
+        0.017,
+        0.101
       ],
-      "radius": 0.3,
+      "radius": 0.42,
       "stretch": [
         1,
         1,
         1
       ],
-      "tilt": 17,
-      "yaw": 0.0,
-      "flat": false
+      "tilt": 16,
+      "yaw": -0.3,
+      "flat": false,
+      "second": "protein-docking-2",
+      "rest": 1
     },
     "heart-cells": {
       "file": "heart-cells",
       "heat": [
-        -0.355,
-        -0.388,
-        0.354
+        -0.221,
+        -0.397,
+        0.334
       ],
       "radius": 0.72,
       "stretch": [
@@ -102,43 +109,49 @@
         1,
         1
       ],
-      "tilt": 8,
-      "yaw": 0.0,
-      "flat": false
-    },
-    "carehive": {
-      "file": "carehive",
-      "heat": [
-        -0.088,
-        -0.296,
-        0.264
-      ],
-      "radius": 0.36,
-      "stretch": [
-        1,
-        0.42,
-        0.6
-      ],
       "tilt": 14,
-      "yaw": -0.35,
-      "flat": false
+      "yaw": 0.0,
+      "flat": false,
+      "second": "heart-cells-2",
+      "rest": 1
     },
-    "respiris": {
-      "file": "respiris",
+    "outreach": {
+      "file": "outreach",
       "heat": [
-        0.0,
-        0.0,
-        0.0
+        -0.001,
+        -0.004,
+        0.008
       ],
       "radius": 0.62,
       "stretch": [
         1,
-        0.6,
-        0.55
+        1,
+        1
       ],
-      "tilt": 24,
-      "yaw": 0.25,
-      "flat": true
+      "tilt": 20,
+      "yaw": 0.0,
+      "flat": true,
+      "second": "outreach-2",
+      "rest": 0
+    },
+    "coaching-app": {
+      "file": "coaching-app",
+      "heat": [
+        0.0,
+        -0.028,
+        0.0
+      ],
+      "radius": 0.42,
+      "stretch": [
+        1,
+        1,
+        1
+      ],
+      "tilt": 34,
+      "yaw": 0.0,
+      "flat": true,
+      "second": "coaching-app-2",
+      "rest": 1
     }
   }
 }

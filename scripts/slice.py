@@ -108,32 +108,30 @@ def resample(ring, smooth=1.2):
 
 
 def tissue():
-    """An abstract contour map: not an organ outline, just density with one denser region."""
-    rng = np.random.default_rng(11)
+    """An abstract scan, not an organ outline: four thin contour maps lying together, then lifted apart."""
+    rng = np.random.default_rng(8)
     x, z = np.meshgrid(np.linspace(-1.75, 1.75, 420), np.linspace(-1.3, 1.3, 320))
-    field = 0.5 * np.exp(-((np.abs(x) / 1.45) ** 5 + (np.abs(z) / 1.0) ** 5))
-    for _ in range(34):
-        cx, cz = rng.uniform(-1.25, 1.25), rng.uniform(-0.8, 0.8)
-        a, sx, sz = rng.uniform(0, np.pi), rng.uniform(0.12, 0.42), rng.uniform(0.07, 0.17)
-        u, v = (x - cx) * np.cos(a) + (z - cz) * np.sin(a), (z - cz) * np.cos(a) - (x - cx) * np.sin(a)
-        field += rng.uniform(0.1, 0.34) * np.exp(-((u / sx) ** 2 + (v / sz) ** 2))
-    spot = (0.55, -0.12)
-    r = np.hypot(x - spot[0], z - spot[1])
-    field += 0.75 * np.exp(-((r / 0.24) ** 2))
-    field *= np.exp(-((np.abs(x) / 1.62) ** 9 + (np.abs(z) / 1.17) ** 9))
-    gen = contourpy.contour_generator(x, z, field)
-    loops = []
-    for h in np.linspace(field.max() * 0.985, 0.07, 46):
-        rings = [Polygon(l) for l in gen.lines(h) if len(l) > 12 and np.allclose(l[0], l[-1])]
-        whole = unary_union([p.buffer(0) for p in rings]) if rings else None
-        for p in getattr(whole, 'geoms', [whole] if whole else []):
-            if p.area > 0.004:
-                loops.append((h, np.insert(resample(p.exterior.coords, 1.6), 1, h * 0.55, axis=1)))
-    loops = [l for _, l in loops]
-    print('tissue loops', len(loops))
-    n = LEVELS * STRANDS
-    assert len(loops) <= LEVELS
-    return np.array([loops[i // STRANDS * len(loops) // LEVELS] for i in range(n)]), [spot[0], field.max() * 0.53, spot[1]]
+    plate = np.exp(-((np.abs(x) / 1.6) ** 10 + (np.abs(z) / 1.12) ** 10))
+    common = [(*rng.uniform((-1.2, -0.7), (1.2, 0.7)), rng.uniform(0.2, 0.42), rng.uniform(0.3, 0.7)) for _ in range(9)]
+    sheets = []
+    for k in range(STRANDS):
+        field = 0.3 * plate
+        for cx, cz, size, height in common:  # neighbouring layers resemble each other
+            dx, dz, dh = rng.normal(0, 0.09, 3)
+            field = field + (height + dh) * np.exp(-(((x - cx - dx) / size) ** 2 + ((z - cz - dz) / size / 0.7) ** 2))
+        field = field * plate
+        gen = contourpy.contour_generator(x, z, field)
+        loops = []
+        for h in np.linspace(0.06, field.max() * 0.97, 26):
+            whole = unary_union([Polygon(l).buffer(0) for l in gen.lines(h) if len(l) > 12])
+            for p in getattr(whole, 'geoms', [whole]):
+                if p.area > 0.004:
+                    loops.append(np.insert(resample(p.exterior.coords, 1.6), 1, h * 0.09, axis=1))
+        assert len(loops) <= LEVELS
+        sheets.append([loops[i * len(loops) // LEVELS] for i in range(LEVELS)])
+    flat = np.array([sheets[k][i] for i in range(LEVELS) for k in range(STRANDS)])
+    lift = np.tile(np.arange(STRANDS)[::-1] - 1.5, LEVELS)[:, None, None] * [0, 1, 0]
+    return flat + lift * 0.09, (0.6, 0, 0.1), flat + lift * 0.42
 
 
 ANGLES = np.linspace(0, 2 * np.pi, POINTS, endpoint=False)
@@ -150,72 +148,120 @@ def ring(x, y, z, rx, rz=None):
     return np.c_[x + rx * np.cos(ANGLES), np.full(POINTS, y), z + (rz or rx) * np.sin(ANGLES)]
 
 
-def stacks():
-    """5 proteins by 18 models: five stacks of 18 rings, one pairing lit."""
-    spots = [(0.8 * np.sin(a), 0.72 * np.cos(a)) for a in np.arange(5) * 2 * np.pi / 5 + 0.35]
-    loops = [ring(x, y, z, 0.27) for y in np.linspace(0.85, -0.85, 18) for x, z in spots]
-    x, z = max(spots, key=lambda p: p[1])
-    return spread(loops), (x, 0.35, z + 0.27)
+def docking():
+    """A cutaway rod-shaped bacterium with a protein inside. A drug starts outside the pocket, then slides in."""
+    rng = np.random.default_rng(3)
+    xs, zs = np.linspace(-1.35, 1.35, 270), np.linspace(-0.8, 1.5, 230)
+    x, z = np.meshgrid(xs, zs)
+    balls = [np.zeros(3)]
+    while len(balls) < 34:  # a chain folded back on itself
+        p = balls[-1] + 0.17 * (lambda v: v / np.linalg.norm(v))(rng.normal(size=3))
+        if np.linalg.norm(p / [0.52, 0.44, 0.36]) < 1:
+            balls.append(p)
+    balls = np.array(balls) + [-0.08, 0, 0.02]
+    pocket = np.array([0.08, 0.02, 0.42])
+    drug = [np.array(p) + pocket + [0, 0, 0.03] for p in ((-0.1, 0.03, 0), (0.06, -0.05, 0.03), (0.13, 0.08, -0.02))]
+    apart = np.array([0.42, 0, 0.72])
+
+    def largest(field):
+        lines = [l for l in contourpy.contour_generator(xs, zs, field).lines(0) if len(l) > 8]
+        return resample(max(lines, key=lambda l: Polygon(l).area), 0.8) if lines else None
+
+    before, after = [], []
+    for y in np.linspace(0.66, -0.66, LEVELS):
+        d = np.sqrt(np.maximum(np.abs(x) - 0.6, 0) ** 2 + y * y + z * z)
+        shell = np.minimum(np.minimum(0.67 - d, d - 0.6), 0.04 - z)
+        bumps = sum(np.exp(-((x - p[0]) ** 2 + (y - p[1]) ** 2 + (z - p[2]) ** 2) / 0.125 ** 2) for p in balls) - 0.5
+        hole = np.sqrt(((x - pocket[0]) / 0.27) ** 2 + ((y - pocket[1]) / 0.2) ** 2 + ((z - pocket[2]) / 0.26) ** 2) - 1
+        ligand = sum(np.exp(-((x - p[0]) ** 2 + (y - p[1]) ** 2 + (z - p[2]) ** 2) / 0.085 ** 2) for p in drug) - 0.45
+        parts = [(largest(shell), 0), (largest(np.minimum(bumps, hole)), 0), (largest(ligand), 1)]
+        parts = [(np.insert(l, 1, y, axis=1), moves) for l, moves in parts if l is not None]
+        for i in range(STRANDS):
+            loop, moves = parts[i * len(parts) // STRANDS]
+            before.append(loop + apart * moves)
+            after.append(loop)
+    return np.array(before), pocket, np.array(after)
 
 
 def cells():
-    """Cells sorted into groups. Each cell is a small ball cut into five rings."""
+    """Cells mixed together, then sorted into groups. Each cell is a small ball cut into five rings."""
     rng = np.random.default_rng(4)
     groups = [(-0.66, 0.42, 0.1, 17), (0.15, 0.7, -0.3, 13), (0.72, 0.1, 0.1, 17), (-0.3, -0.5, 0.35, 18), (0.55, -0.8, -0.2, 14)]
-    balls = []
-    for gx, gy, gz, count in groups:
-        mine = []
-        while len(mine) < count:
-            p = rng.normal((gx, gy, gz), (0.2, 0.19, 0.22))
-            r = rng.uniform(0.085, 0.13)
-            if all(np.linalg.norm(p - q) > r + s for q, s in mine):
-                mine.append((p, r))
-        balls += mine
-    loops = [ring(p[0], p[1] + r * h, p[2], r * np.sqrt(1 - h * h)) for h in (0.86, 0.45, 0, -0.45, -0.86) for p, r in balls]
-    return spread(sorted(loops, key=lambda l: -l[0, 1])), groups[3][:3]
+
+    def place(count, centre, spread_by, taken):
+        spots = []
+        while len(spots) < count:
+            p = rng.normal(centre, spread_by)
+            r = 0.11 if taken is None else taken[len(spots)]
+            if all(np.linalg.norm(p - q) > r + s for q, s in spots) and np.linalg.norm(p) < 1.25:
+                spots.append((p, r))
+        return spots
+
+    sorted_, sizes = [], rng.uniform(0.085, 0.13, sum(g[3] for g in groups))
+    for *centre, count in groups:
+        sorted_ += place(count, centre, (0.2, 0.19, 0.22), sizes[len(sorted_):])
+    mixed = place(len(sorted_), (0, 0, 0), (0.55, 0.5, 0.45), sizes)
+    pairs = [[ring(p[0], p[1] + r * h, p[2], r * np.sqrt(1 - h * h)) for p, r in (m, g)]
+             for h in (0.86, 0.45, 0, -0.45, -0.86) for m, g in zip(mixed, sorted_)]
+    pairs.sort(key=lambda pair: -pair[1][0, 1])
+    return spread([m for m, _ in pairs]), groups[3][:3], spread([g for _, g in pairs])
+
+
+THERE_AND_BACK = np.r_[np.linspace(0, 1, POINTS // 2), np.linspace(1, 0, POINTS // 2)]
 
 
 def messages():
-    """100 messages. 36 cross; 64 stop short."""
-    loops = []
-    for i, y in enumerate(np.linspace(0.95, -0.95, 100)):
-        left, right = -1.25, 1.25 if i < 36 else -0.1
-        side = POINTS // 4
-        x = np.r_[np.linspace(right, left, 2 * side - 4), np.full(4, left), np.linspace(left, right, 2 * side - 4), np.full(4, right)]
-        z = np.r_[np.full(2 * side - 4, 0.3), np.linspace(0.3, -0.3, 4), np.full(2 * side - 4, -0.3), np.linspace(-0.3, 0.3, 4)]
-        loops.append(np.c_[x, np.full(POINTS, y), z])
-    return spread(loops), (-0.1, -0.34, 0.3)
+    """100 messages leave one sender. 36 land and 64 stop in the air. Then all 100 land."""
+    turn = np.pi * (3 - np.sqrt(5))
+    before, after = [], []
+    for i in range(100):
+        a, reach = i * turn, 0.75 + 0.5 * np.sqrt((i + 0.5) / 100)
+        lands = (i * 36) // 100 != ((i + 1) * 36) // 100
+        for paths, end in ((before, 1 if lands else 0.4), (after, 1)):
+            u = THERE_AND_BACK * end
+            paths.append(np.c_[np.cos(a) * reach * u, 3.1 * u * (1 - u) * (1.45 - 0.45 * reach), np.sin(a) * reach * u])
+    return spread(before), (0, 0.42, 0), spread(after)
 
 
-def waves():
-    """Coach and client: two sets of waves that meet in the middle."""
-    loops = []
-    half = np.linspace(0, 1, POINTS // 2)
-    there_and_back = np.r_[half, half[::-1]]
-    for i in range(50):
-        z = (i / 49 - 0.5) * 1.5
-        for side in (-1, 1):
-            u = there_and_back
-            y = 0.42 * np.sin(u * 7.5 + z * 1.6) * (1 - u) ** 0.6 * side + 0.28 * side * (1 - u)
-            loops.append(np.c_[side * 1.35 * (1 - u), y, np.full(POINTS, z)])
-    return spread(loops), (0, 0, 0)
+def ripples():
+    """Two sources of ripples, coach and client. Apart they barely touch; together they make one pattern."""
+    states = []
+    for gap, height in ((0.95, 0.1), (0.36, 0.17)):
+        loops = []
+        for z in np.linspace(-0.95, 0.95, LEVELS):
+            for s in range(STRANDS):
+                x = -1.35 + 2.7 * (s + THERE_AND_BACK) / STRANDS
+                y = np.zeros(POINTS)
+                for side in (-1, 1):
+                    r = np.hypot(x - side * gap, z)
+                    y += height * np.cos(r * 19) * np.exp(-((r / 0.62) ** 2)) + height * 1.6 * np.exp(-((r / 0.16) ** 2))
+                loops.append(np.c_[x, y, np.full(POINTS, z)])
+        states.append(np.array(loops))
+    return states[0], (0, 0.1, 0), states[1]
 
 
-def save(name, shape, radius, size, tilt, yaw=0.0, across=False, on_surface=True, stretch=(1, 1, 1), flat=False):
-    """Centres and scales a shape, writes its points, and returns what the page needs to light and turn it."""
-    pts, heat = shape
-    assert pts.shape == (LEVELS * STRANDS, POINTS, 3), pts.shape
-    low, high = pts.min((0, 1)), pts.max((0, 1))
+def save(name, shape, radius, size, tilt, yaw=0.0, across=False, on_surface=True, stretch=(1, 1, 1), flat=False, rest=1):
+    """Centres and scales a shape, writes its points, and returns what the page needs to light and turn it.
+
+    A shape is (loops, heat centre) or (loops, heat centre, the same loops in a second state). `rest` is the state it settles in.
+    """
+    pts, heat, *second = shape
+    states = [pts, *second]
+    both = np.concatenate(states)
+    assert all(p.shape == (LEVELS * STRANDS, POINTS, 3) for p in states)
+    low, high = both.min((0, 1)), both.max((0, 1))
     mid, scale = (low + high) / 2, size / (high - low)[0 if across else 1]
-    pts = (pts - mid) * scale
-    assert np.abs(pts).max() < 2
-    (OUT / f'{name}.bin').write_bytes((pts * 16383).astype('<i2').tobytes())
+    states = [(p - mid) * scale for p in states]
+    assert np.abs(states).max() < 2
+    for p, suffix in zip(states, ('', '-2')):
+        (OUT / f'{name}{suffix}.bin').write_bytes((p * 16383).astype('<i2').tobytes())
     heat = (np.array(heat) - mid) * scale
     if on_surface:
-        points = pts.reshape(-1, 3)
+        points = states[-1].reshape(-1, 3)
         heat = points[np.argmin(np.linalg.norm(points - heat, axis=1))]
-    print(name, 'extent', np.ptp(pts, (0, 1)).round(2))
-    return {'file': name, 'heat': heat.round(3).tolist(), 'radius': radius, 'stretch': stretch, 'tilt': tilt, 'yaw': yaw, 'flat': flat}
+    print(name, 'extent', ((high - low) * scale).round(2))
+    more = {'second': f'{name}-2', 'rest': rest} if second else {}
+    return {'file': name, 'heat': heat.round(3).tolist(), 'radius': radius, 'stretch': stretch, 'tilt': tilt, 'yaw': yaw, 'flat': flat, **more}
 
 
 ANY = (-9, 9)
@@ -243,16 +289,21 @@ def main():
     # Each lung is a set of open patches that only close when joined.
     lungs = [(trimesh.util.concatenate([m for m, _ in lungs if (m.centroid[0] > 0) == left]), ANY) for left in (False, True)]
 
-    chest = save('chest-x-rays', (solid(lungs), (0.085, 0.43, 0)), 0.55, 1.9, 10, -0.15)
+    empty = solid(lungs)
+    middle = empty.mean((0, 1))
+    full = (empty - middle) * [1.09, 1.0, 1.12] + middle
+    full[..., 1] -= 0.10 * np.clip(empty[..., 1].max() - empty[..., 1], 0, None)  # the diaphragm drops
+    chest = save('chest-x-rays', (empty, (0.085, 0.43, 0), full), 0.55, 1.95, 10, -0.15)
+    single = {k: v for k, v in chest.items() if k not in ('second', 'rest')}
     meta = {
         'ecg': save('ecg', (solid(heart, coronaries), node), 0.4, 2.15, 13, 0.12),
-        'mammograms': save('mammograms', tissue(), 0.39, 2.05, 48, across=True),
+        'breast-imaging': save('breast-imaging', tissue(), 0.42, 2.1, 30, -0.45, across=True, on_surface=False, stretch=(1, 0.3, 1), flat=True),
         'chest-x-rays': chest,
-        'synthetic-x-rays': {**chest, 'heat': [0.68, 0.05, 0.3], 'radius': 1.15, 'yaw': 0.0, 'dotted': True},
-        'proteomics': save('proteomics', stacks(), 0.3, 1.75, 17, 0.0),
-        'heart-cells': save('heart-cells', cells(), 0.72, 1.95, 8, 0.0, on_surface=False),
-        'carehive': save('carehive', messages(), 0.36, 2.2, 14, -0.35, across=True, stretch=(1, 0.42, 0.6)),
-        'respiris': save('respiris', waves(), 0.62, 2.05, 24, 0.25, across=True, on_surface=False, stretch=(1, 0.6, 0.55), flat=True),
+        'synthetic-x-rays': {**single, 'yaw': 0.0, 'dotted': True, 'rest': 0.5},
+        'protein-docking': save('protein-docking', docking(), 0.42, 2.2, 16, -0.3, across=True, on_surface=False),
+        'heart-cells': save('heart-cells', cells(), 0.72, 1.95, 14, 0.0, on_surface=False),
+        'outreach': save('outreach', messages(), 0.62, 2.25, 20, 0.0, across=True, on_surface=False, flat=True, rest=0),
+        'coaching-app': save('coaching-app', ripples(), 0.42, 1.9, 34, 0.0, across=True, on_surface=False, flat=True),
     }
     (ROOT / 'src/shapes.json').write_text(json.dumps({'levels': LEVELS, 'strands': STRANDS, 'points': POINTS, 'shapes': meta}, indent=2) + '\n')
 

@@ -12,7 +12,7 @@ await Promise.all(Object.keys(shapes).map(async (name) => {
   await page.waitForSelector('canvas');
   await page.addStyleTag({ content: 'html, body { background: transparent !important } .hero > :not(.stage), main > :not(.hero), footer { visibility: hidden }' });
   await page.evaluate((n) => document.querySelector(`[data-shape="${n}"]`).dispatchEvent(new PointerEvent('pointerenter')), name);
-  await page.waitForTimeout(2300);
+  await page.waitForTimeout(4200);
   const png = await page.locator('.hero .stage').screenshot({ omitBackground: true });
   const webp = await page.evaluate(async (b64) => {
     const image = new Image();

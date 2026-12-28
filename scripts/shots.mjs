@@ -25,7 +25,7 @@ const run = async (width, height, touch) => {
   }
   for (const s of [...shapes, 'papers', 'experience', 'about']) {
     await page.evaluate((id) => document.getElementById(id).scrollIntoView(), s);
-    await page.waitForTimeout(shapes.includes(s) ? 1900 : 500);
+    await page.waitForTimeout(shapes.includes(s) ? 3300 : 500);
     await shot(`at-${s}`);
   }
   await page.close();

@@ -13,14 +13,18 @@ const MORPH = 0.95; // seconds
 
 type Spec = {
   file: string; heat: number[]; radius: number; stretch: number[]; tilt: number; yaw: number; flat: boolean; dotted?: boolean;
+  /** The same lines in another state, and which state to settle in: 0 is the first, 1 the second. */
+  second?: string; rest?: number;
 };
 const specs = data.shapes as Record<ShapeName, Spec>;
 
 const shared = /* glsl */ `
   precision highp float;
   precision highp sampler2D;
-  uniform sampler2D uFrom, uTo;
-  uniform float uMix, uHeart, uWave, uWaveOn;
+  uniform sampler2D uFrom, uTo, uSecond;
+  uniform float uMix, uState, uSettles, uHeart, uWave, uWaveOn, uAspect;
+  uniform vec3 uPointer; // screen position and strength
+  uniform vec3 uPulse; // screen position and age in seconds
   uniform vec2 uBeat; // ventricles, atria
   uniform vec4 uSpot; // heat centre and radius, in the target shape
   uniform vec3 uStretch;
@@ -28,6 +32,7 @@ const shared = /* glsl */ `
   out float vY;
   out float vDepth;
   out float vX;
+  out float vTouch;
   vec3 at; // the point before projection, used for lighting
 
   // The heart's electrical wave: sinoatrial node, across the atria, a pause, then out from the septum.
@@ -43,7 +48,10 @@ const shared = /* glsl */ `
 
   vec4 place(int loop, int pt) {
     vec3 a = texelFetch(uFrom, ivec2(pt, loop), 0).xyz;
-    vec3 b = texelFetch(uTo, ivec2(pt, loop), 0).xyz;
+    vec3 first = texelFetch(uTo, ivec2(pt, loop), 0).xyz;
+    vec3 second = texelFetch(uSecond, ivec2(pt, loop), 0).xyz;
+    vec3 b = mix(first, second, uState);
+    vec3 heated = mix(b, second, uSettles);
     // Upper lines leave first, so the change runs down the stack.
     float t = clamp(uMix * 1.35 - float(loop) / ${LOOPS}.0 * 0.35, 0.0, 1.0);
     vec3 p = mix(a, b, t * t * (3.0 - 2.0 * t));
@@ -52,14 +60,25 @@ const shared = /* glsl */ `
     float squeeze = uHeart * (ventricle * uBeat.x * 0.075 + atrium * uBeat.y * 0.04);
     p.xz *= 1.0 - squeeze;
     p.y += uHeart * ventricle * uBeat.x * 0.035;
-    float spot = 1.0 - smoothstep(0.0, uSpot.w, length((b - uSpot.xyz) * uStretch));
+    float spot = 1.0 - smoothstep(0.0, uSpot.w, length((heated - uSpot.xyz) * uStretch));
+    spot *= mix(1.0 - uState, 1.0, uSettles);
     vHeat = mix(spot, max(spot * 0.45, activation(b)), uWaveOn);
     vX = b.x;
     at = p;
     vY = p.y;
     vec4 view = modelViewMatrix * vec4(p, 1.0);
     vDepth = view.z;
-    return projectionMatrix * view;
+    vec4 clip = projectionMatrix * view;
+
+    // Lines part around the pointer, and a click sends a ring through them.
+    vec2 scale = vec2(uAspect, 1.0);
+    vec2 away = (clip.xy / clip.w - uPointer.xy) * scale;
+    float near = uPointer.z * exp(-dot(away, away) / 0.05);
+    float ring = (distance(clip.xy / clip.w * scale, uPulse.xy * scale) - uPulse.z * 1.7) / 0.13;
+    float pulse = exp(-ring * ring - uPulse.z * 1.6);
+    clip.y += (away.y * near * 0.75 + pulse * 0.05) * clip.w;
+    vTouch = max(near * 0.8, pulse * 1.1);
+    return clip;
   }
 `;
 
@@ -95,9 +114,10 @@ const lineVertex = /* glsl */ `
 `;
 const lineFragment = /* glsl */ `
   precision highp float;
-  uniform float uHeatOn, uScan, uDistance, uDots;
+  uniform float uHeatOn, uScan, uDistance, uDots, uCut;
   in float vLight;
   in float vX;
+  in float vTouch;
   flat in int vPoint;
   in float vHeat;
   in float vY;
@@ -111,10 +131,12 @@ const lineFragment = /* glsl */ `
   }
   void main() {
     if (vY < uScan) discard;
-    if (uDots > 0.5 && vX > 0.0 && vPoint % 2 == 1) discard;
+    if (uDots > 0.5 && vX > uCut && vPoint % 2 == 1) discard;
     float far = smoothstep(0.1, 1.3, -vDepth - uDistance);
     vec3 c = mix(dark, bone, vLight * (1.0 - far * 0.45) * (1.0 - uHeatOn * 0.28));
-    c = mix(c, ramp(vHeat), uHeatOn * smoothstep(0.02, 0.14, vHeat));
+    float heat = uDots > 0.5 ? 0.75 * smoothstep(uCut - 0.05, uCut + 0.9, vX) : vHeat;
+    c = mix(c, ramp(heat), uHeatOn * smoothstep(0.02, 0.14, heat));
+    c = mix(c, ramp(vTouch), smoothstep(0.12, 0.5, vTouch));
     float pass = 1.0 - (vY - uScan) / 0.45;
     if (pass > 0.0) c = mix(c, ramp(pass), smoothstep(0.0, 0.2, pass));
     gl_FragColor = vec4(c, 1.0);
@@ -174,14 +196,15 @@ type Options = {
   first?: ShapeName;
   /** Called every drawn frame with the time inside the current heartbeat. */
   onBeat?: (t: number, cycle: number, dt: number) => void;
+  /** Called while a shape moves to its settled state by itself, so a slider can follow. */
+  onState?: (name: ShapeName, state: number) => void;
 };
 
 /** Draws the stacked contour lines. Throws if WebGL or the data is unavailable. */
-export async function start(stage: HTMLElement, { first, onBeat }: Options = {}) {
+export async function start(stage: HTMLElement, { first, onBeat, onState }: Options = {}) {
   const renderer = new WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
   const loaded = new Map<string, Loaded>();
-  const get = async (name: ShapeName) => {
-    const key = specs[name].file;
+  const get = async (key: string) => {
     const raw = await file(key);
     if (!loaded.has(key)) loaded.set(key, { xyzw: raw.xyzw, texture: toTexture(raw.xyzw), fill: new BufferAttribute(raw.index, 1) });
     return loaded.get(key)!;
@@ -189,11 +212,14 @@ export async function start(stage: HTMLElement, { first, onBeat }: Options = {})
   let shown: ShapeName = first ?? 'ecg';
   let current = first; // undefined is the heart at rest
   let wanted = first;
-  let to = await get(shown), from = to;
+  let [to, second] = await Promise.all([get(specs[shown].file), get(specs[shown].second ?? specs[shown].file)]);
+  let from = to;
   let frozen: DataTexture | undefined;
 
   const uniforms = {
-    uFrom: { value: to.texture }, uTo: { value: to.texture }, uMix: { value: 1 }, uHeart: { value: shown === 'ecg' ? 1 : 0 },
+    uFrom: { value: to.texture }, uTo: { value: to.texture }, uSecond: { value: second.texture },
+    uMix: { value: 1 }, uState: { value: 0 }, uSettles: { value: 1 }, uAspect: { value: 1 }, uCut: { value: 0 },
+    uPointer: { value: new Vector3() }, uPulse: { value: new Vector3(0, 0, 9) }, uHeart: { value: shown === 'ecg' ? 1 : 0 },
     uBeat: { value: new Vector2() }, uWave: { value: 0 }, uWaveOn: { value: 0 },
     uSpot: { value: new Vector4(0, 0, 0, 1) }, uStretch: { value: new Vector3(1, 1, 1) },
     uHeatOn: { value: 0 }, uScan: { value: 1.6 }, uDots: { value: 0 }, uRound: { value: 1 },
@@ -215,14 +241,18 @@ export async function start(stage: HTMLElement, { first, onBeat }: Options = {})
   const scene = new Scene().add(body);
   const camera = new PerspectiveCamera(22, 1, 0.1, 50);
 
-  let tilt = specs[shown].tilt, yaw = first ? specs[first].yaw : -0.3, offset = 0, offsetGoal = 0;
-  let sway = 0, beat = 0, cycle = 60 / 66, sinceMorph = 9, intro = first ? 9 : 0;
+  let tilt = specs[shown].tilt, yaw = first ? specs[first].yaw : -0.3;
+  const turned = new Vector2(), spin = new Vector2(); // by hand: around and over, and how fast it is still turning
+  const lean = new Vector2(), leanGoal = new Vector2();
+  let touch = 0, held = false; // held: someone is moving the slider
+  let sway = 0, beat = 0, cycle = 60 / 66, sinceMorph = MORPH, intro = first ? 9 : 0;
   let paused = false, visible = true, dragging = false;
 
   function light(name: ShapeName) {
     const { heat, radius, stretch } = specs[name];
     uniforms.uSpot.value.set(heat[0], heat[1], heat[2], radius);
     uniforms.uStretch.value.set(stretch[0], stretch[1], stretch[2]);
+    uniforms.uSettles.value = specs[name].rest === 0 ? 0 : 1;
   }
   light(shown);
 
@@ -232,7 +262,7 @@ export async function start(stage: HTMLElement, { first, onBeat }: Options = {})
     const small = innerWidth < 960;
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setSize(w, h, false);
-    camera.aspect = w / h;
+    camera.aspect = uniforms.uAspect.value = w / h;
     camera.position.z = 6.4 * Math.max(1, 1.12 / camera.aspect);
     uniforms.uDistance.value = camera.position.z;
     camera.updateProjectionMatrix();
@@ -245,37 +275,49 @@ export async function start(stage: HTMLElement, { first, onBeat }: Options = {})
   /** If a change is interrupted, the next one starts from exactly what is on screen. */
   function freeze(): Loaded {
     const m = uniforms.uMix.value;
-    if (m >= 1) return to;
+    const state = uniforms.uState.value;
+    if (m >= 1 && !state) return to;
     const xyzw = new Float32Array(to.xyzw.length);
     for (let i = 0; i < xyzw.length; i++) {
       const loop = Math.floor(i / 4 / points);
       const t = Math.min(1, Math.max(0, m * 1.35 - (loop / LOOPS) * 0.35));
-      xyzw[i] = from.xyzw[i] + (to.xyzw[i] - from.xyzw[i]) * t * t * (3 - 2 * t);
+      const goal = to.xyzw[i] + (second.xyzw[i] - to.xyzw[i]) * state;
+      xyzw[i] = from.xyzw[i] + (goal - from.xyzw[i]) * t * t * (3 - 2 * t);
     }
     return { xyzw, texture: toTexture(xyzw), fill: to.fill };
   }
 
   async function show(name: ShapeName) {
     wanted = name;
-    const next = await get(name);
+    const [next, after] = await Promise.all([get(specs[name].file), get(specs[name].second ?? specs[name].file)]);
     if (wanted !== name || current === name) return;
     current = name;
     intro = Math.max(intro, 1.7);
     sway = 0;
-    yaw = Math.atan2(Math.sin(yaw + offset), Math.cos(yaw + offset));
-    offset = offsetGoal = 0;
-    if (next !== to) {
+    yaw = Math.atan2(Math.sin(yaw + turned.x), Math.cos(yaw + turned.x));
+    tilt += (turned.y * 180) / Math.PI;
+    turned.set(0, 0);
+    spin.set(0, 0);
+    held = false;
+    if (next !== to || uniforms.uState.value) {
       const old = frozen;
       from = freeze();
       frozen = from === to ? undefined : from.texture;
       to = next;
+      second = after;
+      uniforms.uSecond.value = after.texture;
       uniforms.uFrom.value = from.texture;
       uniforms.uTo.value = to.texture;
       uniforms.uMix.value = 0;
       sinceMorph = 0;
       solid.setIndex(to.fill);
       old?.dispose();
-    } else sinceMorph = MORPH;
+    } else {
+      second = after;
+      uniforms.uSecond.value = after.texture;
+      sinceMorph = MORPH;
+    }
+    uniforms.uState.value = 0;
     shown = name;
     uniforms.uHeatOn.value = 0;
     light(name);
@@ -293,6 +335,14 @@ export async function start(stage: HTMLElement, { first, onBeat }: Options = {})
     uniforms.uHeart.value += ((shown === 'ecg' ? 1 : 0) - uniforms.uHeart.value) * settle;
     uniforms.uRound.value += ((spec.flat ? 0 : 1) - uniforms.uRound.value) * settle;
     uniforms.uDots.value = spec.dotted && sinceMorph > MORPH / 2 ? 1 : 0;
+    if (current && !held && sinceMorph > MORPH + 0.35) {
+      const t = Math.min(1, (sinceMorph - MORPH - 0.35) / 1.6);
+      uniforms.uState.value = (spec.rest ?? 0) * t * t * (3 - 2 * t);
+      if (t < 1 || sinceMorph - dt < MORPH + 1.95) onState?.(current, uniforms.uState.value);
+    }
+    uniforms.uCut.value = 1.2 - 2.4 * uniforms.uState.value;
+    uniforms.uPulse.value.z += dt;
+    uniforms.uPointer.value.z += (touch - uniforms.uPointer.value.z) * (1 - Math.exp(-dt * 9));
     uniforms.uWaveOn.value = shown === 'ecg' ? 1 : 0;
     if (!paused && intro > 1.7) beat = (beat + dt / cycle) % 1;
     const t = beat * cycle;
@@ -307,9 +357,15 @@ export async function start(stage: HTMLElement, { first, onBeat }: Options = {})
         yaw += (spec.yaw + 0.3 * Math.sin(sway * 0.45) - yaw) * (1 - Math.exp(-dt * 4));
       } else if (intro > 1.7) yaw += dt * 0.2;
     }
-    offset += (offsetGoal - offset) * (1 - Math.exp(-dt * 12));
+    if (!dragging) {
+      turned.addScaledVector(spin, dt);
+      spin.multiplyScalar(Math.exp(-dt * 2.6));
+      if (current) turned.y *= Math.exp(-dt * 0.8); // eases back upright
+    }
+    turned.y = Math.min(1.1, Math.max(-1.1, turned.y));
+    lean.lerp(leanGoal, 1 - Math.exp(-dt * 5));
     tilt += (spec.tilt - tilt) * (1 - Math.exp(-dt * 5));
-    body.rotation.set((tilt * Math.PI) / 180, yaw + offset, 0);
+    body.rotation.set((tilt * Math.PI) / 180 + turned.y + lean.y * 0.14, yaw + turned.x + lean.x * 0.28, 0);
     renderer.render(scene, camera);
   }
 
@@ -324,25 +380,74 @@ export async function start(stage: HTMLElement, { first, onBeat }: Options = {})
   resize();
 
   const canvas = renderer.domElement;
-  let x = 0;
+  const grip = new Vector2(); // where the pointer was, and when
+  let lastAt = 0, travelled = 0;
+  const place = (e: PointerEvent) => {
+    const box = canvas.getBoundingClientRect();
+    return [((e.clientX - box.left) / box.width) * 2 - 1, 1 - ((e.clientY - box.top) / box.height) * 2] as const;
+  };
+  function pulse(px = 0, py = 0) {
+    uniforms.uPulse.value.set(px, py, 0);
+    if (shown === 'ecg') beat = 0;
+  }
+
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button) return;
     dragging = true;
-    x = e.clientX;
+    travelled = touch = 0;
+    spin.set(0, 0);
+    grip.set(e.clientX, e.clientY);
+    lastAt = e.timeStamp;
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    offsetGoal += (e.clientX - x) * 0.009;
-    x = e.clientX;
+    if (!dragging) {
+      touch = 1;
+      const [px, py] = place(e);
+      uniforms.uPointer.value.setX(px).setY(py);
+      return;
+    }
+    const by = new Vector2(e.clientX - grip.x, e.clientY - grip.y);
+    travelled += by.length();
+    by.multiplyScalar(0.009);
+    turned.add(by);
+    spin.lerp(by.divideScalar(Math.max(0.008, (e.timeStamp - lastAt) / 1000)), 0.5);
+    grip.set(e.clientX, e.clientY);
+    lastAt = e.timeStamp;
   });
-  for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, () => (dragging = false));
+  canvas.addEventListener('pointerup', (e) => {
+    dragging = false;
+    if (e.timeStamp - lastAt > 80) spin.set(0, 0);
+    if (travelled < 6) pulse(...place(e));
+  });
+  canvas.addEventListener('pointercancel', () => (dragging = false));
+  canvas.addEventListener('pointerleave', () => (touch = 0));
+  addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || !visible) return;
+    const [px, py] = place(e);
+    leanGoal.set(Math.min(1, Math.max(-1, px)), Math.min(1, Math.max(-1, -py)));
+  }, { passive: true });
+
+  canvas.tabIndex = 0;
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', 'Three-dimensional drawing made of contour lines. Arrow keys turn it, Enter sends a pulse through it.');
+  canvas.addEventListener('keydown', (e) => {
+    const push = { ArrowLeft: [-2, 0], ArrowRight: [2, 0], ArrowUp: [0, -1.5], ArrowDown: [0, 1.5] }[e.key];
+    if (push) spin.add(new Vector2(...push));
+    else if (e.key === 'Enter') pulse();
+    else return;
+    e.preventDefault();
+  });
   stage.append(canvas);
 
   return {
     show,
-    turn: (by: number) => (offsetGoal += by),
     pause: () => (paused = !paused),
     rate: (bpm: number) => (cycle = 60 / bpm),
+    /** Moves between a shape's two states, 0 to 1. */
+    state(value: number) {
+      held = true;
+      uniforms.uState.value = value;
+    },
   };
 }

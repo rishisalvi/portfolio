@@ -1,11 +1,12 @@
 ---
 title: Chest X-rays
 area: Medical imaging
-line: "Pneumonia detection, Stanford AIMI"
+line: "Finding pneumonia, Stanford AIMI"
 order: 2
-place: "Stanford Center for AI in Medicine and Imaging"
+place: "Stanford AIMI, summer research"
 dates: "June 2025"
 result: "Detected pneumonia with a 0.904 AUROC."
+slider: { label: "Take a breath", from: "Breathe out", to: "Breathe in" }
 ---
 
 **Problem.** Decide whether a chest X-ray shows pneumonia, and mark where.

@@ -6,7 +6,7 @@ The code behind my personal site: eight projects drawn as stacks of contour line
 
 Medicine shouldn't have to wait for something to go wrong. I build machine learning systems for biomedical applications, from dataset curation and model development to evaluation and large-scale inference.
 
-**How the projects work:** [mammogram segmentation](https://rishisalvi.github.io/work/breast-imaging/) · [outreach strategy](https://rishisalvi.github.io/work/outreach/) · [pneumonia classification](https://rishisalvi.github.io/work/chest-x-rays/) · [synthesizing chest X-rays](https://rishisalvi.github.io/work/synthetic-x-rays/) · [arrhythmia classification](https://rishisalvi.github.io/work/ecg/) · [virtual screening for antibiotic resistance](https://rishisalvi.github.io/work/protein-docking/)
+**How the projects work:** [mammogram segmentation](https://rishisalvi.github.io/work/breast-imaging/) · [health outreach analysis](https://rishisalvi.github.io/work/outreach/) · [pneumonia classification](https://rishisalvi.github.io/work/chest-x-rays/) · [synthesizing chest X-rays](https://rishisalvi.github.io/work/synthetic-x-rays/) · [arrhythmia classification](https://rishisalvi.github.io/work/ecg/) · [virtual screening for antibiotic resistance](https://rishisalvi.github.io/work/protein-docking/)
 
 **Find me:** [email](mailto:rishi.salvi@berkeley.edu) · [LinkedIn](https://linkedin.com/in/rishi-salvi) · [resume](public/files/rishi-salvi-resume.pdf)
 

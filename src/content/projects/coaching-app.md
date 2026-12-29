@@ -1,5 +1,5 @@
 ---
-title: Coaching platform
+title: Career coaching platform
 line: "Keeping career coaches close to their clients"
 order: 8
 place: "Respiris, software internship"

@@ -1,5 +1,5 @@
 ---
-title: Coaching app
+title: Coaching platform
 line: "Keeping career coaches close to their clients"
 order: 8
 place: "Respiris, software internship"
@@ -10,4 +10,4 @@ mine: "I built full-stack features in React with Google APIs, and designed them 
 page: false
 ---
 
-The product is a companion app for outplacement, the support a company offers people it has laid off. My features were meant to make it simpler for coaches and clients to work together.
+The product is a companion platform for outplacement, the support a company offers people it has laid off. My features were meant to make it simpler for coaches and clients to work together.

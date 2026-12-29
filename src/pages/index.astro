@@ -393,8 +393,10 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
         opening.show(row.dataset.shape as ShapeName);
       }
       let firstTap = false;
+      // On phones the drawing is often scrolled away. Then the first tap opens the project, since no change would show.
+      const inSight = () => hero.querySelector('.stage')!.getBoundingClientRect().bottom > 150;
       for (const row of rows) {
-        row.addEventListener('pointerdown', (e) => (firstTap = e.pointerType === 'touch' && !row.classList.contains('on')));
+        row.addEventListener('pointerdown', (e) => (firstTap = e.pointerType === 'touch' && !row.classList.contains('on') && inSight()));
         row.addEventListener('pointerenter', (e) => e.pointerType !== 'touch' && select(row));
         row.addEventListener('focus', () => select(row));
         row.addEventListener('click', (e) => {

@@ -1,5 +1,5 @@
 {
-  "version": "577e8134",
+  "version": "138a4c10",
   "levels": 100,
   "strands": 4,
   "points": 160,
@@ -180,8 +180,8 @@
       "file": "coaching-app",
       "heat": [
         0.0,
-        -0.057,
-        0.0
+        -0.51,
+        -0.339
       ],
       "radius": 1,
       "stretch": [
@@ -189,8 +189,8 @@
         1,
         1
       ],
-      "tilt": 56,
-      "yaw": 0.35,
+      "tilt": 20,
+      "yaw": 0.36,
       "flat": false,
       "second": "coaching-app-2",
       "rest": 1,

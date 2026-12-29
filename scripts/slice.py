@@ -278,40 +278,59 @@ def messages():
 
 
 def conversation():
-    """A phone lying face up. Messages from a client and a coach rise from its screen. Strands: phone, client, coach, details."""
+    """An open laptop. Messages from a client and a coach lift off its screen. Strands: laptop, client, coach, keys."""
     def pill(x0, z0, x1, z1, r):
         return Polygon([(x0 + r, z0 + r), (x1 - r, z0 + r), (x1 - r, z1 - r), (x0 + r, z1 - r)]).buffer(r)
 
     at = lambda shape, y: np.insert(resample(shape.exterior.coords, 0.5), 1, y, axis=1)
-    phone = pill(-0.66, -1.3, 0.66, 1.3, 0.17)
-    body = [at(phone.buffer(-0.03 * abs(h) ** 3), -0.07 + 0.07 * h) for h in np.linspace(-1, 1, 14)]
-    body += [at(phone.buffer(-d), 0) for d in (0.055, 0.065)]
-    details = [at(pill(-0.16, -1.2, 0.16, -1.13, 0.034), 0.004), at(pill(-0.2, 1.17, 0.2, 1.19, 0.009), 0.004)]
-    details += [at(pill(-0.52, 0.95, 0.34, 1.1, 0.07).buffer(-d), 0.004) for d in (0, 0.012)]
-    details += [ring(0.45, 0.004 + 0.02 * k, 1.025, 0.078 - 0.012 * k) for k in range(4)]
-    details += [ring(-0.44, 0.004 + 0.02 * k, -0.98, 0.09 - 0.012 * k) for k in range(5)]
-    details += [at(pill(-0.28, -1.03 + 0.07 * k, 0.2 - 0.2 * k, -1.0 + 0.07 * k, 0.014), 0.004) for k in range(2)]
+    lean = np.radians(20)
+
+    def up(shape, out):
+        """Stands a flat outline on the screen, which leans back from the hinge at z = 0. `out` is towards the reader."""
+        flat = at(shape, 0)
+        return np.stack([flat[..., 0], -flat[..., 2] * np.cos(lean) + out * np.sin(lean), flat[..., 2] * np.sin(lean) + out * np.cos(lean)], axis=-1)
+
+    deck, lid = pill(-1.3, 0.04, 1.3, 1.62, 0.1), pill(-1.3, -1.7, 1.3, -0.03, 0.1)
+    body = [at(deck.buffer(-0.03 * abs(h) ** 3), -0.05 + 0.05 * h) for h in np.linspace(-1, 1, 9)]
+    body += [up(lid.buffer(-0.02 * abs(h) ** 3), -0.03 + 0.03 * h) for h in np.linspace(-1, 1, 7)]
+    body += [up(lid.buffer(-d), 0.002) for d in (0.055, 0.067)]
+    # Keys in staggered rows, and the row with the space bar.
+    keys = []
+    for row, shift in enumerate((0, 0.03, 0.06, 0.1)):
+        edges = [-1.14, *(-1.14 + 0.205 * np.arange(1, 11) + shift), 1.14]
+        keys += [at(pill(l + 0.014, 0.2 + 0.16 * row, r - 0.014, 0.335 + 0.16 * row, 0.025), 0.012) for l, r in zip(edges, edges[1:])]
+    edges = [-1.14, -0.9, -0.66, 0.66, 0.9, 1.14]
+    keys += [at(pill(l + 0.014, 0.84, r - 0.014, 0.975, 0.025), 0.012) for l, r in zip(edges, edges[1:])]
+    body += [at(pill(-0.42, 1.08, 0.42, 1.52, 0.05).buffer(-d), 0.004) for d in (0, 0.012)]  # trackpad
+    # On the screen: the camera, a list of clients with the first one open, and the box to type in.
+    body += [up(pill(-0.012, -1.684, 0.012, -1.66, 0.0115), 0.006)]
+    body += [up(pill(-1.17, -1.56, -0.56, -0.17, 0.05), 0.004), up(pill(-1.13, -1.51, -0.6, -1.25, 0.05), 0.006)]
+    for k in range(4):
+        z = -1.38 + 0.33 * k
+        body += [up(pill(-1.09, z - 0.08, -0.93, z + 0.08, 0.078).buffer(-d), 0.01) for d in (0, 0.02, 0.04)]
+        body += [up(pill(-0.88, z - 0.045 + 0.06 * j, -0.65 - 0.07 * j, z - 0.02 + 0.06 * j, 0.012), 0.01) for j in range(2)]
+    body += [up(pill(-0.47, -0.29, 1.17, -0.17, 0.058).buffer(-d), 0.004) for d in (0, 0.012)]
     low, high = {-1: [], 1: []}, {-1: [], 1: []}
-    top = -0.8
-    for side, width, rows in ((-1, 0.72, 2), (1, 0.84, 3), (-1, 0.5, 1), (1, 0.66, 2), (-1, 0.8, 2)):
+    top = -1.56
+    for side, width, rows in ((-1, 0.86, 2), (1, 0.95, 2), (-1, 0.6, 1), (1, 0.8, 2)):
         deep = 0.1 + 0.075 * rows
-        edge = side * 0.54
+        edge = 0.35 + side * 0.76
         x0, x1 = sorted((edge, edge - side * width))
         bubble = unary_union([pill(x0, top, x1, top + deep, 0.075),
                               Polygon([(edge - side * 0.16, top + deep - 0.05), (edge + side * 0.045, top + deep + 0.035), (edge - side * 0.01, top + deep - 0.12)])])
         bubble = bubble.buffer(-0.01).buffer(0.01)
         for h in np.linspace(0, 1, 13):
             shape = bubble.buffer(-0.035 * h ** 4)
-            low[side].append(at(shape, 0.006 + 0.02 * h))
-            high[side].append(at(shape, 0.03 + 0.24 * h))
+            low[side].append(up(shape, 0.006 + 0.02 * h))
+            high[side].append(up(shape, 0.03 + 0.2 * h))
         for row in range(rows):
             end = x1 - 0.08 - (0.22 * width if row == rows - 1 else 0)
             line = pill(x0 + 0.08, top + 0.075 + 0.075 * row, end, top + 0.1 + 0.075 * row, 0.012)
-            low[side].append(at(line, 0.03))
-            high[side].append(at(line, 0.275))
-        top += deep + 0.085
-    states = [[body, s[-1], s[1], details] for s in (low, high)]
-    assert max(len(p) for p in states[0]) <= LEVELS
+            low[side].append(up(line, 0.03))
+            high[side].append(up(line, 0.235))
+        top += deep + 0.075
+    states = [[body, s[-1], s[1], keys] for s in (low, high)]
+    assert max(len(p) for p in states[0]) <= LEVELS // 2  # small screens draw every other level
     a, b = (np.array([p[i * len(p) // LEVELS] for i in range(LEVELS) for p in parts]) for parts in states)
     return a, (0, 0, 0), b
 
@@ -517,7 +536,7 @@ def main():
         'heart-cells': save('heart-cells', cells(), 0.72, 2.1, 14, 0.0, on_surface=False),
         'outreach': save('outreach', messages(), 0.62, 2.55, 24, 0.0, across=True, on_surface=False, flat=True),
         'brain': {**save('brain', brain(), 0.45, 1.72, 10, -1.0), 'tint': 0.6, 'spots': [[0.5, 0.35, 0.85], [0.75, -0.3, 0.1], [0.68, 0.4, -0.62]]},
-        'coaching-app': {**save('coaching-app', conversation(), 1, 1.12, 56, 0.35, across=True, on_surface=False), 'parts': 1},
+        'coaching-app': {**save('coaching-app', conversation(), 1, 1.78, 20, 0.36, across=True, on_surface=False), 'parts': 1},
     }
     # Changes with the drawings, so browsers never pair a saved old drawing with new text.
     version = hashlib.sha1(b''.join(p.read_bytes() for p in sorted(OUT.glob('*.bin')))).hexdigest()[:8]

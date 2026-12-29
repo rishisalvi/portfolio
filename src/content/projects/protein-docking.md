@@ -37,7 +37,7 @@ Each model has two encoders. One turns a drug's structure into numbers, and the 
 - **Protein encoders:** a CNN, and amino acid composition.
 - **Training data:** KIBA, with 118,254 drug and protein pairs, split 70/10/20. DAVIS and BindingDB were supporting sources.
 
-I compared 18 models built with DeepPurpose, some trained by me and some pretrained. The model with a CNN on both sides gave the strongest single prediction, a Kd of 0.0118, where lower means tighter. After 50 epochs it had a mean squared error of 0.412, a Pearson correlation of 0.614, and a concordance index of 0.706.
+I compared 18 models built with DeepPurpose, some trained by me and some pretrained. The model with a CNN on both sides gave the strongest single prediction, a Kd of 0.0118, where lower means tighter. After 50 epochs, it had a mean squared error of 0.412, a Pearson correlation of 0.614, and a concordance index of 0.706.
 
 ![Line chart of training and validation loss over 50 epochs, both falling from about 0.7 with large swings](/figures/binding-loss.webp)
 

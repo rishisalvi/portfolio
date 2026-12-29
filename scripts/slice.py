@@ -71,14 +71,6 @@ def surface(inside, reach):
     return light
 
 
-def rounded(loops):
-    """Light values for one small convex body made of level rings, from how its width changes."""
-    y = np.array([l[0, 1] for l in loops])
-    width = np.array([np.sqrt(((l - l.mean(0)) ** 2).sum(1)).mean() for l in loops])
-    slope = -np.gradient(width, y)
-    return [shaded(l, s / np.hypot(1, s)) for l, s in zip(loops, slope)]
-
-
 def fill_level(meshes, xs, zs, inflate, y):
     """Which cells of the grid are inside the parts at height y."""
     shapes = []
@@ -230,13 +222,6 @@ def mammogram():
 ANGLES = np.linspace(0, 2 * np.pi, POINTS, endpoint=False)
 
 
-def spread(loops):
-    """Fills every slot. Extra slots repeat a loop, so they sit exactly on top of it."""
-    n = LEVELS * STRANDS
-    assert len(loops) <= n
-    return np.array([loops[i * len(loops) // n] for i in range(n)])
-
-
 def ring(x, y, z, rx, rz=None):
     return np.c_[x + rx * np.cos(ANGLES), np.full(POINTS, y), z + (rz or rx) * np.sin(ANGLES)]
 
@@ -245,13 +230,7 @@ def docking():
     """A protein drawn the way biologists draw them: spiral ribbons, flat arrows, and thin links. A drug slides into the gap in front.
 
     Every loop here runs along a ribbon and comes back beside itself, so it is a strip, not a level line."""
-    s = np.linspace(0, 1, POINTS // 2)[:, None]
-    unit = lambda v: v / np.linalg.norm(v, axis=-1, keepdims=True)
-
-    def strips(centre, across, count):
-        """Cuts a ribbon into side by side strips. `across` reaches from its middle to its edge."""
-        edges = [centre + across * k for k in np.linspace(-1, 1, count + 1)]
-        return [np.concatenate([p, q[::-1]]) for p, q in zip(edges, edges[1:])]
+    s = ALONG
 
     def spiral(a, b):
         a, b = np.array(a), np.array(b)
@@ -259,23 +238,20 @@ def docking():
         side = unit(np.cross(axis, [0.3, 0.2, 1]))
         turn = 2 * np.pi * np.linalg.norm(b - a) / 0.27 * s
         line = a + (b - a) * s + 0.15 * (np.cos(turn) * side + np.sin(turn) * np.cross(axis, side))
-        return line, strips(line, np.minimum(1, 9 * np.minimum(s, 1 - s) + 0.25) * axis * 0.085, 16)
+        return line, ribbon(line, np.minimum(1, 9 * np.minimum(s, 1 - s) + 0.25) * axis * 0.085, 16)
 
     def arrow(a, b, lean):
         a, b = np.array(a), np.array(b)
         line = a + (b - a) * s + np.array([0, 0, 0.09]) * np.sin(np.pi * s)
         twist = lean + 0.7 * (s - 0.5)
         width = np.where(s < 0.74, 0.085, 0.165 * (1 - s) / 0.26 + 0.004)
-        return line, strips(line, width * np.concatenate([np.cos(twist), 0 * s, np.sin(twist)], axis=1), 16)
+        return line, ribbon(line, width * np.concatenate([np.cos(twist), 0 * s, np.sin(twist)], axis=1), 16)
 
     def link(p, q):  # leaves one part and enters the next smoothly
         (a, da), (b, db) = (p[-1], unit(p[-1] - p[-4])), (q[0], unit(q[3] - q[0]))
         pull = 0.9 * np.linalg.norm(b - a) + 0.15
         line = (2 * s ** 3 - 3 * s ** 2 + 1) * a + (s ** 3 - 2 * s ** 2 + s) * da * pull + (3 * s ** 2 - 2 * s ** 3) * b + (s ** 3 - s ** 2) * db * pull
-        along = unit(np.gradient(line, axis=0))
-        side = unit(np.cross(along, [0.31, 0.2, 0.93]))
-        ring_ = [line + 0.026 * (np.cos(t) * side + np.sin(t) * np.cross(along, side)) for t in np.arange(7) * np.pi / 3]
-        return [np.concatenate([u, v[::-1]]) for u, v in zip(ring_, ring_[1:])]
+        return tube(line, 0.026, 6)
 
     parts = [spiral((0.5, -0.78, 0.1), (-0.45, -0.9, 0.3)), arrow((-0.45, -0.5, -0.15), (-0.5, 0.52, -0.1), 0.5),
              spiral((-0.72, 0.6, 0.15), (-0.86, -0.5, 0.4)), arrow((-0.17, -0.55, -0.22), (-0.16, 0.55, -0.18), 0.25),
@@ -298,7 +274,7 @@ def docking():
     for i, j in [(k, (k + 1) % 6) for k in range(6)] + [(0, 6), (6, 7), (7, 8), (2, 9)]:
         side = unit(np.cross(atoms[j] - atoms[i], [0, 0, 1]))
         line = atoms[i] + (atoms[j] - atoms[i]) * s
-        drug += strips(line, side * 0.02, 3)
+        drug += ribbon(line, side * 0.02, 3)
     apart = np.array([0.5, 0.12, 0.85])
     loops = [(l, 0) for l in protein] + [(l, 1) for l in drug]
     n = LEVELS * STRANDS
@@ -311,73 +287,99 @@ def docking():
     return before, pocket, np.array([order[i][0] for i in range(n)])
 
 
-def tissue():
-    """A piece of heart tissue, then the same cells taken apart by type. Strands: muscle, vessel lining, connective tissue, immune cells."""
-    def muscle():  # a brick-like cell, banded like real heart muscle
-        for h in np.sin(np.linspace(-1, 1, 25) * np.pi / 2.15) / np.sin(np.pi / 2.15):
-            s = 0.24 * (1 - 0.55 * abs(h) ** 7) * (1 + 0.025 * np.cos(h * 25))
-            box = Polygon([(-s, -s * 0.85), (s, -s * 0.85), (s, s * 0.85), (-s, s * 0.85)]).buffer(-s * 0.45).buffer(s * 0.45)
-            yield np.insert(resample(box.exterior.coords), 1, h * 0.52, axis=1)
-
-    def vessel():  # an open tube, slightly bent, bulging where each lining cell sits
-        for h in np.linspace(-1, 1, 50):
-            yield ring(0.05 * np.sin(h * 2.4), h * 0.8, 0.04 * np.cos(h * 2), 0.2 + 0.014 * np.cos(h * 15))
-
-    def connective(turn):  # a long, thin, bent cell, widest around its nucleus and tapering to fine ends
-        for h in np.linspace(-1, 1, 25):
-            wide = 0.03 + 0.13 * np.exp(-((h / 0.45) ** 2))
-            yield ring(0.05 * np.sin(h * 2.6 + turn), h * 0.44, 0.04 * np.cos(h * 2 + turn), wide, wide * 0.75)
-
-    def immune(size):
-        for h in np.cos((np.arange(10) + 0.5) * np.pi / 10):
-            yield ring(0, size * h, 0, size * np.sqrt(1 - h * h))
-
-    corners = [(-1, 1), (1, 1), (-1, -1), (1, -1)]
-    # Each cell: its loops, where it sits in the tissue, and where it goes once sorted.
-    muscles = [(muscle(), (0.33 * i, 0.3 * i * j, 0.33 * j), (-0.6 + 0.27 * i, 0.5 + 0.05 * i * j, 0.25 * j)) for i, j in corners]
-    vessels = [(vessel(), (0, 0, 0), (0.62, 0.26, 0))]
-    fibres = [(connective(k), (x, y, z), (-0.6 + 0.24 * i, -0.62 + 0.06 * i * j, 0.22 * j))
-              for k, ((i, j), (x, y, z)) in enumerate(zip(corners, [(-0.72, 0.45, 0), (0.72, -0.45, 0.1), (0.05, 0.5, 0.68), (0, -0.4, -0.7)]))]
-    balls = [(immune(s), spot, sorted_) for s, spot, sorted_ in (
-        (0.15, (0.74, 0.35, 0.05), (0.24, -0.86, 0.2)), (0.13, (-0.74, -0.32, 0.1), (0.56, -0.92, 0.3)), (0.16, (0.0, -0.32, 0.7), (0.9, -0.84, 0.15)),
-        (0.13, (0.02, 0.35, -0.72), (0.42, -0.72, -0.2)), (0.14, (0.0, 0.98, 0.0), (0.76, -0.74, -0.2)))]
-    states = [[], []]
-    for kind in (muscles, vessels, fibres, balls):
-        made = [(rounded(list(cell)), *places) for cell, *places in kind]
-        for state, k in zip(states, (1, 2)):
-            state.append([loop + [*cell[k], 0] for cell in made for loop in cell[0]])
-    a, b = (np.array([part[i * len(part) // LEVELS] for i in range(LEVELS) for part in state]) for state in states)
-    return a, (0, 0, 0), b
+def unit(v):
+    return v / np.linalg.norm(v, axis=-1, keepdims=True)
 
 
-THERE_AND_BACK = np.r_[np.linspace(0, 1, POINTS // 2), np.linspace(1, 0, POINTS // 2)]
+ALONG = np.linspace(0, 1, POINTS // 2)[:, None]
 
 
-def messages():
-    """100 messages leave a sender for 100 members. First as planned, then as it was: 64 stop at the email failure, drawn as a wall."""
-    turn = np.pi * (3 - np.sqrt(5))
-    planned, actual = [], []
+def ribbon(centre, across, count):
+    """Cuts a ribbon into side by side strips. `across` reaches from its middle to its edge."""
+    edges = [centre + across * k for k in np.linspace(-1, 1, count + 1)]
+    return [np.concatenate([p, q[::-1]]) for p, q in zip(edges, edges[1:])]
 
-    def add(a, b):
-        planned.append(a)
-        actual.append(b)
 
-    for h in np.linspace(0, 1, 36):  # the sender
-        loop = ring(0, 0.34 * h, 0, 0.17 * np.sqrt(1 - h ** 3) + 0.012)
-        add(loop, loop)
-    for h in np.linspace(0, 1, 44):  # the wall rises only in the second state
-        add(ring(0, 0, 0, 0.5), ring(0, 0.8 * h, 0, 0.5))
-    for r in np.linspace(0.62, 1.36, 20):  # the ground
-        add(ring(0, 0, 0, r), ring(0, 0, 0, r))
-    for i in range(100):
-        a, reach = i * turn, 0.72 + 0.6 * np.sqrt((i + 0.5) / 100)
-        lands = (i * 36) // 100 != ((i + 1) * 36) // 100
-        path = lambda end: (lambda u: np.c_[np.cos(a) * reach * u, 0.1 + 3.4 * u * (1 - u) * (1.45 - 0.45 * reach), np.sin(a) * reach * u])(THERE_AND_BACK * end)
-        add(path(1), path(1 if lands else 0.5 / reach))
-        for h, r in ((0, 0.055), (0.05, 0.045)):  # a member, who shrinks if nothing arrives
-            here = np.cos(a) * reach, np.sin(a) * reach
-            add(ring(here[0], h, here[1], r), ring(here[0], h, here[1], r) if lands else ring(here[0], 0, here[1], r * 0.35))
-    return spread(planned), (0, 0.55, 0), spread(actual)
+def tube(line, thick, sides):
+    """A round rod along a line, as strips."""
+    along = unit(np.gradient(line, axis=0))
+    side = unit(np.cross(along, [0.31, 0.2, 0.93]))
+    edges = [line + thick * (np.cos(t) * side + np.sin(t) * np.cross(along, side)) for t in np.arange(sides + 1) * 2 * np.pi / sides]
+    return [np.concatenate([p, q[::-1]]) for p, q in zip(edges, edges[1:])]
+
+
+def dna():
+    """A DNA double helix, then the same helix opened in the middle, as when a cell reads a gene. Each strand of the data is one stretch of it."""
+    turns, pairs, height = 2.9, 32, 2.5
+
+    def helix(opened):
+        t = np.linspace(0, 1, 2001)
+        gap = opened * np.exp(-(((t - 0.5) / 0.27) ** 4))
+        angle = np.cumsum(1 - 0.8 * gap) / 2000 * turns * 2 * np.pi
+        angle += 0.6 - angle[1000]
+        at = lambda which, where: np.interp(where, t, which)
+
+        def rail(where, side):  # the two rails sit 150 degrees apart, which gives DNA its wide and narrow grooves
+            around = at(angle, where) + side * np.radians(150) / 2
+            facing = at(angle, where)
+            out = 0.27 * at(gap, where) * side
+            return np.stack([0.4 * np.sin(around) + out * np.cos(facing), (where - 0.5) * height, 0.4 * np.cos(around) - out * np.sin(facing)], axis=-1)
+
+        parts = []
+        for part in range(STRANDS):
+            where = (part + ALONG[:, 0]) / STRANDS
+            loops = []
+            for side in (-1, 1):
+                line = rail(where, side)
+                along = unit(np.gradient(line, axis=0))
+                outward = unit(line * [1, 0, 1])
+                loops += ribbon(line, unit(np.cross(along, outward)) * 0.075, 14)
+            for k in range(part * pairs // STRANDS, (part + 1) * pairs // STRANDS):
+                a, b = (rail(np.array([(k + 0.5) / pairs]), side)[0] for side in (-1, 1))
+                for p, q in ((a, b), (b, a)):  # each base reaches from its own rail to the middle
+                    loops += tube(p + unit(q - p) * (0.035 + 0.34 * ALONG), 0.026, 4)
+            assert len(loops) <= LEVELS
+            parts.append([loops[i * len(loops) // LEVELS] for i in range(LEVELS)])
+        lean = np.radians(-24)
+        turn = np.array([[np.cos(lean), -np.sin(lean), 0], [np.sin(lean), np.cos(lean), 0], [0, 0, 1]])
+        return np.array([part[i] for i in range(LEVELS) for part in parts]) @ turn.T
+
+    return helix(0), (0, 0, 0), helix(1)
+
+
+def letters():
+    """100 messages as envelopes. First a full wall of them, then what happened: 64 drop into a pile, and 36 arrive."""
+    rng = np.random.default_rng(5)
+    # Half an envelope, from the middle of the top edge, down the flap and back, then round to the middle of the bottom edge.
+    corners = np.array([(0, 0.5), (0.5, 0.5), (0, -0.05), (0.5, 0.5), (0.5, -0.5), (0, -0.5)])
+    half = np.concatenate([np.linspace(p, q, n, endpoint=False) for p, q, n in zip(corners, corners[1:], (12, 20, 19, 16, 13))])
+    half[-1] = corners[-1]
+    face = np.concatenate([half, half[::-1] * [-1, 1]]) * [0.215, 0.145]
+    face = np.c_[face, np.zeros(POINTS)]
+
+    def put(spot, size=1.0, turn=(0, 0, 0)):
+        (a, b, c) = turn
+        spin = np.array([[np.cos(c), -np.sin(c), 0], [np.sin(c), np.cos(c), 0], [0, 0, 1]])
+        pitch = np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]])
+        yaw = np.array([[np.cos(b), 0, np.sin(b)], [0, 1, 0], [-np.sin(b), 0, np.cos(b)]])
+        return face * size @ (yaw @ pitch @ spin).T + spot
+
+    wall = [np.array([(i % 10 - 4.5) * 0.245, (4.5 - i // 10) * 0.19, -0.05 * ((i % 10 - 4.5) / 4.5) ** 2]) for i in range(100)]
+    arrive = {(i * 36 + 50) // 100: i for i in range(100) if (i * 36 + 50) // 100 != ((i + 1) * 36 + 50) // 100}
+    arrive = sorted(arrive.values(), key=lambda i: (i // 10, i % 10))
+    assert len(arrive) == 36
+    lands, falls = [], []
+    for n, i in enumerate(arrive):
+        col, row = n % 6 - 2.5, 2.5 - n // 6
+        lands.append((put(wall[i]), put(np.array([col * 0.36, 0.42 + row * 0.25, 0.1 - 0.02 * col ** 2]), 1.45)))
+    for n, i in enumerate(i for i in range(100) if i not in arrive):
+        far, way = 1.08 * ((n + 0.5) / 64) ** 0.7, n * 2.39996  # a heap, deepest in the middle
+        spot = np.array([far * np.cos(way), -0.95 + 0.3 * (1 - far / 1.08) ** 1.3 * rng.uniform(0.55, 1) + 0.01 * (n % 3), 0.62 * far * np.sin(way)])
+        falls.append((put(wall[i]), put(spot, 1.05, (-np.pi / 2 + rng.normal(0, 0.3), rng.uniform(-0.6, 0.6), rng.uniform(-3, 3)))))
+    pick = lambda group, i: group[i * len(group) // (2 * LEVELS)]
+    # Two strands for each group. Every envelope is repeated, so small screens still show them all.
+    order = [pick(group, 2 * level + s) for level in range(LEVELS) for group in (lands, falls) for s in (0, 1)]
+    return np.array([a for a, _ in order]), (0, 0, 0), np.array([b for _, b in order])
 
 
 def conversation():
@@ -641,8 +643,8 @@ def main():
         'chest-x-rays': chest,
         'synthetic-x-rays': {**single, 'yaw': 0.0, 'dotted': True, 'rest': 0.5},
         'protein-docking': {**save('protein-docking', docking(), 0.62, 2.1, 12, -0.3, on_surface=False), 'tint': 0.8, 'strips': True},
-        'heart-cells': {**save('heart-cells', tissue(), 1, 2.1, 16, -0.2, on_surface=False), 'parts': 0, 'tint': 0.6},
-        'outreach': save('outreach', messages(), 0.62, 2.55, 24, 0.0, across=True, on_surface=False, flat=True),
+        'heart-cells': {**save('heart-cells', dna(), 1, 2.3, 6, -0.25, on_surface=False), 'parts': 0, 'tint': 0.8, 'strips': True},
+        'outreach': {**save('outreach', letters(), 1, 2.35, 9, -0.35, across=True, on_surface=False), 'parts': 0.5, 'tint': 0.7, 'strips': True},
         'brain': {**save('brain', brain(), 0.45, 1.72, 10, -1.0), 'tint': 0.6, 'spots': [[0.5, 0.35, 0.85], [0.75, -0.3, 0.1], [0.68, 0.4, -0.62]]},
         'coaching-app': {**save('coaching-app', conversation(), 1, 1.78, 20, 0.36, across=True, on_surface=False), 'parts': 1},
     }

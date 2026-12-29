@@ -17,7 +17,7 @@ type Spec = {
   second?: string; rest?: number;
   /** Moves between its two states like lungs. */
   breathes?: boolean;
-  /** Each strand is a separate part that can be lit. The number is the one lit first. */
+  /** Each strand is a separate part that can be lit. The number is the one lit first. Halfway between two strands lights both. */
   parts?: number;
   /** A flat drawing with one state on each side. Turning it over changes the state. */
   faces?: boolean;
@@ -101,15 +101,21 @@ const shared = /* glsl */ `
     return clip;
   }
 
+  vec3 settled(int loop, int pt) {
+    return mix(texelFetch(uTo, ivec2(pt, loop), 0).xyz, texelFetch(uSecond, ivec2(pt, loop), 0).xyz, uState);
+  }
+
   // How brightly the surface is lit at a point, 0 to 1. Light comes from the upper left.
   float lightAt(int loop, int pt) {
     vec4 here = texelFetch(uTo, ivec2(pt, loop), 0);
     vec3 along = texelFetch(uTo, ivec2((pt + 1) % ${points}, loop), 0).xyz - here.xyz;
     vec3 sun = normalize(vec3(-0.55, 0.5, 0.67));
     if (uStrips > 0.5) { // a ribbon is lit on both sides
-      vec3 across = texelFetch(uTo, ivec2(${points - 1} - pt, loop), 0).xyz - here.xyz;
-      vec3 face = normalize(mat3(modelViewMatrix) * cross(along, across) + 1e-7);
-      return 0.22 + 0.78 * pow(abs(dot(face, sun)), 0.8);
+      vec3 from = settled(loop, pt), next = settled(loop, (pt + 1) % ${points}), across = settled(loop, ${points - 1} - pt) - from;
+      vec3 face = mat3(modelViewMatrix) * cross(next - from, across);
+      // Where the edge runs straight across, the two directions match and say nothing about the side facing out.
+      if (length(face) <= 0.05 * length(next - from) * length(across)) return 0.8;
+      return 0.22 + 0.78 * pow(abs(dot(normalize(face), sun)), 0.8);
     }
     // Packed by slice.py: how open the surface is, and how far it faces up.
     float open = floor(here.w / 256.0) / 127.0, up = mod(here.w, 256.0) / 127.5 - 1.0;

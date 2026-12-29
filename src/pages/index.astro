@@ -106,12 +106,12 @@ const skills = [
   ['Drug discovery and cell biology', 'DeepPurpose, AutoDock Vina, and Seurat'],
   ['Building software', 'Python, Java, C++, R, SQL, Gleam, and React'],
 ];
-// Textbook marker genes, to show how activity tells cell types apart. In the order of the strands in the drawing.
+// Textbook marker genes, in the order of the stretches of DNA in the drawing, bottom to top.
 const genes = [
-  ['TNNT2', 'Heart muscle cells.', 'It helps them contract.'],
-  ['PECAM1', 'Vessel lining cells.', 'It helps hold them together.'],
-  ['COL1A1', 'Connective tissue cells.', 'It builds collagen, which gives the heart its structure.'],
-  ['PTPRC', 'Immune cells.', 'It helps switch on their defenses.'],
+  ['TNNT2', 'Used most by heart muscle cells.', 'It helps them contract.'],
+  ['PECAM1', 'Used most by vessel lining cells.', 'It helps hold them together.'],
+  ['COL1A1', 'Used most by connective tissue cells.', 'It builds collagen, which gives the heart its structure.'],
+  ['PTPRC', 'Used most by immune cells.', 'It helps switch on their defenses.'],
 ];
 const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
 ---
@@ -216,7 +216,7 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
                 {p.id === 'heart-cells' && (
                   <div>
                     <fieldset class="parts pills">
-                      <legend>Pick a gene to see which cells use it most</legend>
+                      <legend>Pick a gene to see what it does</legend>
                       {genes.map(([gene, cells, does], g) => (
                         <label><input type="radio" name="gene" value={g} checked={g === 0} data-cells={cells} data-does={does} /> {gene}</label>
                       ))}

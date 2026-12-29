@@ -1,5 +1,5 @@
 {
-  "version": "b15f8d49",
+  "version": "28b8956c",
   "levels": 100,
   "strands": 4,
   "points": 160,
@@ -107,9 +107,9 @@
     "heart-cells": {
       "file": "heart-cells",
       "heat": [
-        0.027,
-        0.001,
-        0.001
+        -0.029,
+        -0.041,
+        -0.02
       ],
       "radius": 1,
       "stretch": [
@@ -117,32 +117,36 @@
         1,
         1
       ],
-      "tilt": 16,
-      "yaw": -0.2,
+      "tilt": 6,
+      "yaw": -0.25,
       "flat": false,
       "second": "heart-cells-2",
       "rest": 1,
       "parts": 0,
-      "tint": 0.6
+      "tint": 0.8,
+      "strips": true
     },
     "outreach": {
       "file": "outreach",
       "heat": [
         0.0,
-        0.028,
-        0.0
+        -0.062,
+        -0.001
       ],
-      "radius": 0.62,
+      "radius": 1,
       "stretch": [
         1,
         1,
         1
       ],
-      "tilt": 24,
-      "yaw": 0.0,
-      "flat": true,
+      "tilt": 9,
+      "yaw": -0.35,
+      "flat": false,
       "second": "outreach-2",
-      "rest": 1
+      "rest": 1,
+      "parts": 0.5,
+      "tint": 0.7,
+      "strips": true
     },
     "brain": {
       "file": "brain",

@@ -96,7 +96,7 @@ details > p { margin-bottom: 0.9rem; text-wrap: pretty; }
 .pills { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin: 0.75rem 0 1.25rem; }
 .pills legend { margin-bottom: 0; }
 .reading { min-height: 4.5em; }
-.marks { min-height: 3.2em; }
+.marks { min-height: 4.5em; }
 
 .breath { font-size: 1.75rem; font-weight: 800; font-stretch: 125%; line-height: 1.2; margin-bottom: 0.75rem; }
 .slide { margin: 1.5rem 0; }

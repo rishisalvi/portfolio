@@ -17,8 +17,10 @@ type Spec = {
   second?: string; rest?: number;
   /** Moves between its two states like lungs. */
   breathes?: boolean;
-  /** Each strand is a separate part that can be lit. */
-  parts?: boolean;
+  /** Each strand is a separate part that can be lit. The number is the one lit first. */
+  parts?: number;
+  /** A flat drawing with one state on each side. Turning it over changes the state. */
+  faces?: boolean;
   /** Areas that can be lit one at a time. */
   spots?: number[][];
   /** How strongly the lines take a tissue color, 0 to 1. */
@@ -299,14 +301,12 @@ export type Options = {
   first?: ShapeName;
   /** Called every drawn frame. `height(ago)` is the ECG that many seconds ago. */
   onBeat?: (height: (ago: number) => number, dt: number) => void;
-  /** Called when a breath turns. */
-  onBreath?: (inward: boolean) => void;
-  /** Called while a shape moves to its settled state by itself, so a slider can follow. */
+  /** Called when a shape changes state by itself, so its control can follow. */
   onState?: (name: ShapeName, state: number) => void;
 };
 
 /** Draws the stacked contour lines. Throws if WebGL or the data is unavailable. */
-export async function start(stage: HTMLElement, { first, onBeat, onBreath, onState }: Options = {}) {
+export async function start(stage: HTMLElement, { first, onBeat, onState }: Options = {}) {
   const renderer = new WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
   const loaded = new Map<string, Loaded>();
   const get = async (key: string) => {
@@ -356,18 +356,20 @@ export async function start(stage: HTMLElement, { first, onBeat, onBreath, onSta
   const turned = new Vector2(), spin = new Vector2(); // by hand: around and over, and how fast it is still turning
   const lean = new Vector2(), leanGoal = new Vector2();
   const spotGoal = new Vector3();
-  let touch = 0, held = false, part = 0, breath = 0, breaths = 12, inward: boolean | undefined; // held: someone is moving the slider
+  const chosen = new Map<ShapeName, number>(); // the part or area lit in each shape
+  let touch = 0, held = false, goal = 0, breath = 0; // held: someone chose a state, and goal is that state
   let sway = 0, beat = 0, count = 0, clock = 0, rhythm: Rhythm = 'normal', cycle = nextCycle(rhythm, 0), lastCycle = cycle, sinceMorph = MORPH, intro = first ? 9 : 0;
   let paused = false, visible = true, dragging = false;
 
   function light(name: ShapeName) {
-    const { heat, radius, stretch } = specs[name];
-    const [x, y, z] = specs[name].spots?.[part] ?? heat;
+    const { heat, radius, stretch, parts, spots } = specs[name];
+    const part = chosen.get(name) ?? parts ?? 0;
+    const [x, y, z] = spots?.[part] ?? heat;
     uniforms.uSpot.value.set(x, y, z, radius);
     spotGoal.set(x, y, z);
     uniforms.uStretch.value.set(stretch[0], stretch[1], stretch[2]);
     uniforms.uSettles.value = specs[name].rest === 0 ? 0 : 1;
-    uniforms.uPart.value = specs[name].parts ? part : -1;
+    uniforms.uPart.value = parts === undefined ? -1 : part;
   }
   light(shown);
   if (specs[shown].breathes) air.geometry = await airGeometry();
@@ -457,13 +459,17 @@ export async function start(stage: HTMLElement, { first, onBeat, onBreath, onSta
     uniforms.uTint.value += ((spec.tint ?? 0) - uniforms.uTint.value) * settle;
     uniforms.uDots.value = spec.dotted && sinceMorph > MORPH / 2 ? 1 : 0;
     if (spec.breathes) {
-      if (!paused && sinceMorph > MORPH) breath = (breath + (dt * breaths) / 60) % 1;
+      if (!paused && sinceMorph > MORPH) breath = (breath + dt / 5) % 1;
       // In for the first 40% of each breath, out for the rest.
       const turn = Math.PI * (breath < 0.4 ? breath / 0.4 : 1 + (breath - 0.4) / 0.6);
       uniforms.uState.value = 0.5 - 0.5 * Math.cos(turn);
       uniforms.uFlow.value = paused ? uniforms.uFlow.value : Math.sin(turn);
-      if (inward !== breath < 0.4) onBreath?.((inward = breath < 0.4));
-    } else if (current && !held && sinceMorph > MORPH + 0.35) {
+    } else if (spec.faces) {
+      const side = Math.cos(body.rotation.y) < 0 ? 1 : 0;
+      if (side !== uniforms.uState.value && sinceMorph > MORPH / 2) onState?.(shown, (uniforms.uState.value = side));
+    } else if (held) {
+      uniforms.uState.value += (goal - uniforms.uState.value) * (1 - Math.exp(-dt * 8));
+    } else if (current && sinceMorph > MORPH + 0.35) {
       const t = Math.min(1, (sinceMorph - MORPH - 0.35) / 1.6);
       uniforms.uState.value = (spec.rest ?? 0) * t * t * (3 - 2 * t);
       if (t < 1 || sinceMorph - dt < MORPH + 1.95) onState?.(current, uniforms.uState.value);
@@ -502,6 +508,7 @@ export async function start(stage: HTMLElement, { first, onBeat, onBreath, onSta
       turned.addScaledVector(spin, dt);
       spin.multiplyScalar(Math.exp(-dt * 2.6));
       if (current) turned.y *= Math.exp(-dt * 0.8); // eases back upright
+      if (spec.faces && spin.length() < 0.6) turned.x += (Math.round(turned.x / Math.PI) * Math.PI - turned.x) * settle; // rests on a side
     }
     turned.y = Math.min(1.1, Math.max(-1.1, turned.y));
     lean.lerp(leanGoal, 1 - Math.exp(-dt * 5));
@@ -589,18 +596,22 @@ export async function start(stage: HTMLElement, { first, onBeat, onBreath, onSta
       count = beat = 0;
       cycle = lastCycle = nextCycle(rhythm, 0);
     },
-    breathe: (perMinute: number) => (breaths = perMinute),
     /** Lights one part or area of a shape that has them. */
-    light(index: number) {
-      part = index;
-      if (specs[shown].parts) uniforms.uPart.value = part;
-      const area = specs[shown].spots?.[part];
+    light(name: ShapeName, index: number) {
+      chosen.set(name, index);
+      if (name !== shown) return;
+      if (specs[name].parts !== undefined) uniforms.uPart.value = index;
+      const area = specs[name].spots?.[index];
       if (area) spotGoal.fromArray(area);
     },
-    /** Moves between a shape's two states, 0 to 1. */
+    /** Moves to one of a shape's two states, 0 to 1. A drawing with two sides turns over. */
     state(value: number) {
+      if (specs[shown].faces) {
+        if (value !== uniforms.uState.value) turned.x = Math.round(turned.x / Math.PI) * Math.PI, spin.x = 8.17;
+        return;
+      }
       held = true;
-      uniforms.uState.value = value;
+      goal = value;
     },
   };
 }

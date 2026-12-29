@@ -2,9 +2,11 @@
 
 **[See the site](https://rishisalvi.github.io)**
 
-The code behind my personal site: eight projects drawn as stacks of contour lines. A beating heart turns into breathing lungs, a mammogram, a protein with a drug sliding into it, and more. Drag a shape to turn it, click it to send a pulse through it, and use the control beside each project to change it.
+The code behind my personal site: eight projects drawn as stacks of contour lines. A beating heart turns into breathing lungs, a mammogram, a protein with a drug sliding into it, and more. Drag a shape to turn it, and click it to send a pulse through it.
 
-Medicine shouldn't have to wait for something to go wrong. I use machine learning to help catch disease earlier, make decisions clearer, and put good care within more people's reach.
+Medicine shouldn't have to wait for something to go wrong. I build machine learning systems for biomedical applications, from dataset curation and model development to evaluation and large-scale inference.
+
+**How the projects work:** [breast imaging](https://rishisalvi.github.io/work/breast-imaging/) · [outreach strategy](https://rishisalvi.github.io/work/outreach/) · [chest X-rays](https://rishisalvi.github.io/work/chest-x-rays/) · [synthetic X-rays](https://rishisalvi.github.io/work/synthetic-x-rays/) · [heart rhythms](https://rishisalvi.github.io/work/ecg/) · [protein docking](https://rishisalvi.github.io/work/protein-docking/)
 
 **Find me:** [email](mailto:rishi.salvi@berkeley.edu) · [LinkedIn](https://linkedin.com/in/rishi-salvi) · [resume](public/files/rishi-salvi-resume.pdf)
 

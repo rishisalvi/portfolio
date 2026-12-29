@@ -116,43 +116,56 @@ def resample(ring, smooth=1.2, inner=1):
 
 
 def mammogram():
-    """A flat side-view mammogram as a map of its parts. Each strand is one part: breast, glandular tissue, chest muscle, film edge."""
-    wall = -0.72
-    y = np.linspace(-0.86, 0.92, 200)
-    t = np.clip((y + 0.14) / 0.74, -1, 1)
-    curve = 1.12 * np.clip(1 - np.abs(t) ** 2.3, 0, 1) ** 0.62
-    curve = np.maximum(curve, np.interp(y, [-0.1, 0.92], [0.95, 0.5]) * (y > -0.1))
-    breast = Polygon([(wall, y[0]), *zip(wall + curve, y), (wall, y[-1])]).buffer(0.12).buffer(-0.24).buffer(0.12)
-    film = Polygon([(wall, -1), (0.72, -1), (0.72, 1), (wall, 1)])
-    breast = breast.intersection(film)
-    bend = np.linspace(0, 1, 40)
-    muscle = Polygon([(wall, 0.92), *zip(wall + 0.5 * (1 - bend) ** 0.8, 0.92 - 1.12 * bend)]).intersection(breast)
+    """The two standard views of a mammogram, back to back: MLO (from the side, at an angle) in front and CC (from above) behind.
 
+    Each strand is one part: breast, glandular tissue, chest muscle, film edge.
+    """
+    wall = -0.72
+    film = Polygon([(wall, -1), (0.72, -1), (0.72, 1), (wall, 1)])
     gx, gy = np.meshgrid(np.linspace(wall, 0.72, 300), np.linspace(-1, 1, 400))
-    field = np.zeros_like(gx)
-    for cx, cy, sx, sy, h in ((-0.2, -0.12, 0.24, 0.2, 1), (0.02, -0.02, 0.17, 0.11, 0.6), (-0.02, -0.28, 0.17, 0.1, 0.55),
-                              (-0.36, 0.1, 0.13, 0.16, 0.45), (-0.38, -0.36, 0.14, 0.12, 0.5), (-0.1, 0.16, 0.12, 0.1, 0.4)):
-        field += h * np.exp(-((gx - cx) / sx) ** 2 - ((gy - cy) / sy) ** 2)
-    field += 0.08 * np.sin(gx * 23 + gy * 9) * np.sin(gy * 19 - gx * 7) * np.clip(field, 0, 1)
-    gen = contourpy.contour_generator(gx, gy, field)
 
     def outlines(shape):
         return [ring for p in getattr(shape, 'geoms', [shape]) if p.area > 0.002 for ring in (p.exterior, *p.interiors)]
 
-    gland = unary_union([Polygon(l).buffer(0) for l in gen.lines(0.32) if len(l) > 12]).intersection(breast.difference(muscle.buffer(0.03)))
-    fat = breast.difference(unary_union([muscle, gland]))
-    parts = [
-        [o for d in np.arange(0, 0.4, 0.021) for o in outlines(fat.buffer(-d))],
-        [o for h in np.linspace(0.32, field.max() * 0.96, 24) for o in outlines(
-            unary_union([Polygon(l).buffer(0) for l in gen.lines(h) if len(l) > 12]).intersection(gland))],
-        [o for d in np.arange(0, 0.3, 0.015) for o in outlines(muscle.buffer(-d))],
-        [film.exterior],
-    ]
-    print('mammogram loops', [len(p) for p in parts])
-    parts = [[resample(o.coords, 0.8) for o in p] for p in parts]
-    assert max(map(len, parts)) <= LEVELS
-    flat = np.array([p[i * len(p) // LEVELS] for i in range(LEVELS) for p in parts])
-    return np.stack([flat[..., 0], flat[..., 1], np.zeros(flat.shape[:2])], axis=2), (0, 0, 0)
+    def view(breast, muscle, lumps):
+        field = np.zeros_like(gx)
+        for cx, cy, sx, sy, h in lumps:
+            field += h * np.exp(-((gx - cx) / sx) ** 2 - ((gy - cy) / sy) ** 2)
+        field += 0.08 * np.sin(gx * 23 + gy * 9) * np.sin(gy * 19 - gx * 7) * np.clip(field, 0, 1)
+        gen = contourpy.contour_generator(gx, gy, field)
+        above = lambda h: unary_union([Polygon(l).buffer(0) for l in gen.lines(h) if len(l) > 12])
+        gland = above(0.32).intersection(breast.difference(muscle.buffer(0.03)))
+        fat = breast.difference(unary_union([muscle, gland]))
+        parts = [
+            [o for d in np.arange(0, 0.4, 0.021) for o in outlines(fat.buffer(-d))],
+            [o for h in np.linspace(0.32, field.max() * 0.96, 24) for o in outlines(above(h).intersection(gland))],
+            [o for d in np.arange(0, 0.3, 0.015) for o in outlines(muscle.buffer(-d))],
+            [film.exterior],
+        ]
+        print('mammogram loops', [len(p) for p in parts])
+        assert max(map(len, parts)) <= LEVELS
+        parts = [[resample(o.coords, 0.8) for o in p] for p in parts]
+        flat = np.array([p[i * len(p) // LEVELS] for i in range(LEVELS) for p in parts])
+        return np.stack([flat[..., 0], flat[..., 1], np.zeros(flat.shape[:2])], axis=2)
+
+    y = np.linspace(-0.86, 0.92, 200)
+    t = np.clip((y + 0.14) / 0.74, -1, 1)
+    curve = 1.12 * np.clip(1 - np.abs(t) ** 2.3, 0, 1) ** 0.62
+    curve = np.maximum(curve, np.interp(y, [-0.1, 0.92], [0.95, 0.5]) * (y > -0.1))
+    breast = Polygon([(wall, y[0]), *zip(wall + curve, y), (wall, y[-1])]).buffer(0.12).buffer(-0.24).buffer(0.12).intersection(film)
+    bend = np.linspace(0, 1, 40)
+    muscle = Polygon([(wall, 0.92), *zip(wall + 0.5 * (1 - bend) ** 0.8, 0.92 - 1.12 * bend)]).intersection(breast)
+    mlo = view(breast, muscle, ((-0.2, -0.12, 0.24, 0.2, 1), (0.02, -0.02, 0.17, 0.11, 0.6), (-0.02, -0.28, 0.17, 0.1, 0.55),
+                                (-0.36, 0.1, 0.13, 0.16, 0.45), (-0.38, -0.36, 0.14, 0.12, 0.5), (-0.1, 0.16, 0.12, 0.1, 0.4)))
+
+    # From above the breast is an even half circle, and only a sliver of muscle shows at the chest wall.
+    a = np.linspace(-np.pi / 2, np.pi / 2, 160)
+    breast = Polygon([(wall + 1.08 * np.cos(v) ** 0.85, 0.84 * np.sin(v)) for v in a]).buffer(0)
+    muscle = Polygon([(wall, 0.42), *[(wall + 0.13 * np.cos(v), 0.42 * np.sin(v)) for v in a[::-1]], (wall, -0.42)]).buffer(0)
+    cc = view(breast, muscle, ((-0.16, 0.06, 0.24, 0.26, 1), (0.06, 0.16, 0.15, 0.12, 0.6), (0.07, -0.06, 0.16, 0.11, 0.6),
+                               (-0.3, 0.32, 0.17, 0.13, 0.55), (-0.32, -0.24, 0.17, 0.14, 0.5)))
+    cc[..., 0] *= -1  # it is seen from behind
+    return mlo, (0, 0, 0), cc
 
 
 ANGLES = np.linspace(0, 2 * np.pi, POINTS, endpoint=False)
@@ -170,38 +183,40 @@ def ring(x, y, z, rx, rz=None):
 
 
 def docking():
-    """A cutaway rod-shaped bacterium with a protein inside. A drug starts outside the pocket, then slides in."""
+    """A folded protein with a pocket in its surface. A drug starts outside the pocket, then slides in."""
     rng = np.random.default_rng(3)
-    xs, zs = np.linspace(-1.35, 1.35, 270), np.linspace(-0.8, 1.5, 230)
+    xs, zs = np.linspace(-1.1, 1.3, 300), np.linspace(-0.9, 1.6, 300)
     x, z = np.meshgrid(xs, zs)
     balls = [np.zeros(3)]
-    while len(balls) < 34:  # a chain folded back on itself
+    while len(balls) < 120:  # a chain folded back on itself
         p = balls[-1] + 0.17 * (lambda v: v / np.linalg.norm(v))(rng.normal(size=3))
-        if np.linalg.norm(p / [0.52, 0.44, 0.36]) < 1:
+        if np.linalg.norm(p / [0.74, 0.66, 0.56]) < 1 and all(np.linalg.norm(p - q) > 0.1 for q in balls[:-1]):
             balls.append(p)
-    balls = np.array(balls) + [-0.08, 0, 0.02]
-    pocket = np.array([0.08, 0.02, 0.42])
-    drug = [np.array(p) + pocket + [0, 0, 0.03] for p in ((-0.1, 0.03, 0), (0.06, -0.05, 0.03), (0.13, 0.08, -0.02))]
-    apart = np.array([0.42, 0, 0.72])
+    balls = np.array(balls)
+    pocket = np.array([0.1, 0.04, 0.6])
+    drug = [np.array(p) + pocket for p in ((-0.17, 0.05, -0.04), (-0.05, -0.05, 0.02), (0.07, 0.03, -0.02), (0.18, -0.04, 0.04), (0.08, 0.14, 0.03))]
+    apart = np.array([0.34, 0.1, 0.72])
 
-    def largest(field):
+    def largest(field, count):
         lines = [l for l in contourpy.contour_generator(xs, zs, field).lines(0) if len(l) > 8]
-        return resample(max(lines, key=lambda l: Polygon(l).area), 0.8) if lines else None
+        lines = sorted(lines, key=lambda l: -Polygon(l).area)[:count]
+        return [resample(l, 0.6) for l in lines if Polygon(l).area > 0.004]
 
     before, after = [], []
-    for y in np.linspace(0.66, -0.66, LEVELS):
-        d = np.sqrt(np.maximum(np.abs(x) - 0.6, 0) ** 2 + y * y + z * z)
-        shell = np.minimum(np.minimum(0.67 - d, d - 0.6), 0.04 - z)
-        bumps = sum(np.exp(-((x - p[0]) ** 2 + (y - p[1]) ** 2 + (z - p[2]) ** 2) / 0.125 ** 2) for p in balls) - 0.5
-        hole = np.sqrt(((x - pocket[0]) / 0.27) ** 2 + ((y - pocket[1]) / 0.2) ** 2 + ((z - pocket[2]) / 0.26) ** 2) - 1
-        ligand = sum(np.exp(-((x - p[0]) ** 2 + (y - p[1]) ** 2 + (z - p[2]) ** 2) / 0.085 ** 2) for p in drug) - 0.45
-        parts = [(largest(shell), 0), (largest(np.minimum(bumps, hole)), 0), (largest(ligand), 1)]
-        parts = [(np.insert(l, 1, y, axis=1), moves) for l, moves in parts if l is not None]
+    for y in np.linspace(0.8, -0.8, LEVELS):
+        bumps = sum(np.exp(-((x - p[0]) ** 2 + (y - p[1]) ** 2 + (z - p[2]) ** 2) / 0.1 ** 2) for p in balls) - 0.42
+        hole = np.sqrt(((x - pocket[0]) / 0.33) ** 2 + ((y - pocket[1]) / 0.25) ** 2 + ((z - pocket[2]) / 0.32) ** 2) - 1
+        ligand = sum(np.exp(-((x - p[0]) ** 2 + (y - p[1]) ** 2 + (z - p[2]) ** 2) / 0.075 ** 2) for p in drug) - 0.45
+        found = [(l, 1) for l in largest(ligand, 1)]
+        found = [(l, 0) for l in largest(np.minimum(bumps, hole), STRANDS - len(found))] + found
+        if not found:
+            continue
         for i in range(STRANDS):
-            loop, moves = parts[i * len(parts) // STRANDS]
+            loop, moves = found[i * len(found) // STRANDS]
+            loop = np.insert(loop, 1, y, axis=1)
             before.append(loop + apart * moves)
             after.append(loop)
-    return np.array(before), pocket, np.array(after)
+    return spread(before), pocket, spread(after)
 
 
 def cells():
@@ -232,33 +247,69 @@ THERE_AND_BACK = np.r_[np.linspace(0, 1, POINTS // 2), np.linspace(1, 0, POINTS 
 
 
 def messages():
-    """Messages leave one sender. 36% land and 64% stop in the air. Then all of them land."""
+    """100 messages leave a sender for 100 members. First as planned, then as it was: 64 stop at the email failure, drawn as a wall."""
     turn = np.pi * (3 - np.sqrt(5))
-    before, after = [], []
-    for i in range(LEVELS * STRANDS):
-        a, reach = i * turn, 0.75 + 0.5 * np.sqrt((i + 0.5) / (LEVELS * STRANDS))
+    planned, actual = [], []
+
+    def add(a, b):
+        planned.append(a)
+        actual.append(b)
+
+    for h in np.linspace(0, 1, 36):  # the sender
+        loop = ring(0, 0.34 * h, 0, 0.17 * np.sqrt(1 - h ** 3) + 0.012)
+        add(loop, loop)
+    for h in np.linspace(0, 1, 44):  # the wall rises only in the second state
+        add(ring(0, 0, 0, 0.5), ring(0, 0.8 * h, 0, 0.5))
+    for r in np.linspace(0.62, 1.36, 20):  # the ground
+        add(ring(0, 0, 0, r), ring(0, 0, 0, r))
+    for i in range(100):
+        a, reach = i * turn, 0.72 + 0.6 * np.sqrt((i + 0.5) / 100)
         lands = (i * 36) // 100 != ((i + 1) * 36) // 100
-        for paths, end in ((before, 1 if lands else 0.4), (after, 1)):
-            u = THERE_AND_BACK * end
-            paths.append(np.c_[np.cos(a) * reach * u, 3.1 * u * (1 - u) * (1.45 - 0.45 * reach), np.sin(a) * reach * u])
-    return spread(before), (0, 0.42, 0), spread(after)
+        path = lambda end: (lambda u: np.c_[np.cos(a) * reach * u, 0.1 + 3.4 * u * (1 - u) * (1.45 - 0.45 * reach), np.sin(a) * reach * u])(THERE_AND_BACK * end)
+        add(path(1), path(1 if lands else 0.5 / reach))
+        for h, r in ((0, 0.055), (0.05, 0.045)):  # a member, who shrinks if nothing arrives
+            here = np.cos(a) * reach, np.sin(a) * reach
+            add(ring(here[0], h, here[1], r), ring(here[0], h, here[1], r) if lands else ring(here[0], 0, here[1], r * 0.35))
+    return spread(planned), (0, 0.55, 0), spread(actual)
 
 
-def ripples():
-    """Two sources of ripples, coach and client. Apart they barely touch; together they make one pattern."""
-    states = []
-    for gap, height in ((0.95, 0.1), (0.36, 0.17)):
-        loops = []
-        for z in np.linspace(-0.95, 0.95, LEVELS):
-            for s in range(STRANDS):
-                x = -1.35 + 2.7 * (s + THERE_AND_BACK) / STRANDS
-                y = np.zeros(POINTS)
-                for side in (-1, 1):
-                    r = np.hypot(x - side * gap, z)
-                    y += height * np.cos(r * 19) * np.exp(-((r / 0.62) ** 2)) + height * 1.6 * np.exp(-((r / 0.16) ** 2))
-                loops.append(np.c_[x, y, np.full(POINTS, z)])
-        states.append(np.array(loops))
-    return states[0], (0, 0.1, 0), states[1]
+def conversation():
+    """A phone lying face up. Messages from a client and a coach rise from its screen. Strands: phone, client, coach, details."""
+    def pill(x0, z0, x1, z1, r):
+        return Polygon([(x0 + r, z0 + r), (x1 - r, z0 + r), (x1 - r, z1 - r), (x0 + r, z1 - r)]).buffer(r)
+
+    at = lambda shape, y: np.insert(resample(shape.exterior.coords, 0.5), 1, y, axis=1)
+    phone = pill(-0.66, -1.3, 0.66, 1.3, 0.17)
+    body = [at(phone.buffer(-0.03 * abs(h) ** 3), -0.07 + 0.07 * h) for h in np.linspace(-1, 1, 14)]
+    body += [at(phone.buffer(-d), 0) for d in (0.055, 0.065)]
+    details = [at(pill(-0.16, -1.2, 0.16, -1.13, 0.034), 0.004), at(pill(-0.2, 1.17, 0.2, 1.19, 0.009), 0.004)]
+    details += [at(pill(-0.52, 0.95, 0.34, 1.1, 0.07).buffer(-d), 0.004) for d in (0, 0.012)]
+    details += [ring(0.45, 0.004 + 0.02 * k, 1.025, 0.078 - 0.012 * k) for k in range(4)]
+    details += [ring(-0.44, 0.004 + 0.02 * k, -0.98, 0.09 - 0.012 * k) for k in range(5)]
+    details += [at(pill(-0.28, -1.03 + 0.07 * k, 0.2 - 0.2 * k, -1.0 + 0.07 * k, 0.014), 0.004) for k in range(2)]
+    low, high = {-1: [], 1: []}, {-1: [], 1: []}
+    top = -0.8
+    for side, width, rows in ((-1, 0.72, 2), (1, 0.84, 3), (-1, 0.5, 1), (1, 0.66, 2), (-1, 0.8, 2)):
+        deep = 0.1 + 0.075 * rows
+        edge = side * 0.54
+        x0, x1 = sorted((edge, edge - side * width))
+        bubble = unary_union([pill(x0, top, x1, top + deep, 0.075),
+                              Polygon([(edge - side * 0.16, top + deep - 0.05), (edge + side * 0.045, top + deep + 0.035), (edge - side * 0.01, top + deep - 0.12)])])
+        bubble = bubble.buffer(-0.01).buffer(0.01)
+        for h in np.linspace(0, 1, 13):
+            shape = bubble.buffer(-0.035 * h ** 4)
+            low[side].append(at(shape, 0.006 + 0.02 * h))
+            high[side].append(at(shape, 0.03 + 0.24 * h))
+        for row in range(rows):
+            end = x1 - 0.08 - (0.22 * width if row == rows - 1 else 0)
+            line = pill(x0 + 0.08, top + 0.075 + 0.075 * row, end, top + 0.1 + 0.075 * row, 0.012)
+            low[side].append(at(line, 0.03))
+            high[side].append(at(line, 0.275))
+        top += deep + 0.085
+    states = [[body, s[-1], s[1], details] for s in (low, high)]
+    assert max(len(p) for p in states[0]) <= LEVELS
+    a, b = (np.array([p[i * len(p) // LEVELS] for i in range(LEVELS) for p in parts]) for parts in states)
+    return a, (0, 0, 0), b
 
 
 def brain():
@@ -446,14 +497,14 @@ def main():
     chest |= {'breathes': True, 'tint': 0.6}
     meta = {
         'ecg': save('ecg', (solid(heart, coronaries), node), 0.4, 2.15, 13, 0.12),
-        'breast-imaging': {**save('breast-imaging', mammogram(), 1, 2.05, 0, -0.25, on_surface=False, flat=True), 'parts': True},
+        'breast-imaging': {**save('breast-imaging', mammogram(), 1, 2.05, 0, -0.25, on_surface=False, flat=True, rest=0), 'parts': 0, 'faces': True},
         'chest-x-rays': chest,
         'synthetic-x-rays': {**single, 'yaw': 0.0, 'dotted': True, 'rest': 0.5},
-        'protein-docking': save('protein-docking', docking(), 0.42, 2.5, 16, -0.3, across=True, on_surface=False),
+        'protein-docking': {**save('protein-docking', docking(), 0.5, 2.0, 14, -0.35, on_surface=False), 'tint': 0.5},
         'heart-cells': save('heart-cells', cells(), 0.72, 2.1, 14, 0.0, on_surface=False),
-        'outreach': save('outreach', messages(), 0.62, 2.45, 20, 0.0, across=True, on_surface=False, flat=True, rest=0),
+        'outreach': save('outreach', messages(), 0.62, 2.55, 24, 0.0, across=True, on_surface=False, flat=True),
         'brain': {**save('brain', brain(), 0.45, 1.72, 10, -1.0), 'tint': 0.6, 'spots': [[0.5, 0.35, 0.85], [0.75, -0.3, 0.1], [0.68, 0.4, -0.62]]},
-        'coaching-app': save('coaching-app', ripples(), 0.42, 2.25, 34, 0.0, across=True, on_surface=False, flat=True),
+        'coaching-app': {**save('coaching-app', conversation(), 1, 1.32, 56, 0.35, across=True, on_surface=False), 'parts': 1},
     }
     (ROOT / 'src/shapes.json').write_text(json.dumps({'levels': LEVELS, 'strands': STRANDS, 'points': POINTS, 'shapes': meta}, indent=2) + '\n')
 

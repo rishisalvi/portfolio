@@ -4,40 +4,52 @@ import '@fontsource-variable/archivo/wdth.css';
 import font from '@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2?url';
 import '../styles.css';
 import { rhythms } from '../scripts/ecg';
+import { tone } from '../tones';
 
 const projects = await Promise.all(
   (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order).map(async (p) => ({ ...p, Body: (await render(p)).Content })),
 );
 
-// Colors from the drawings, shared out over the projects.
-const tones = ['violet', 'rose', 'amber', 'hot'];
-const tone = (i: number) => `--tone: var(--${tones[i % tones.length]})`;
 
 /** Marks the **key figures** in a sentence so they can take a color. */
 const mark = (text: string) => text.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 
-const description = "Medicine shouldn't have to wait for something to go wrong. Rishi Salvi uses machine learning to help catch disease earlier.";
+const description = "Medicine shouldn't have to wait for something to go wrong. Rishi Salvi builds machine learning systems for biomedical applications.";
 
 const contact = [
   ['Email', 'mailto:rishi.salvi@berkeley.edu'],
   ['LinkedIn', 'https://linkedin.com/in/rishi-salvi'],
   ['GitHub', 'https://github.com/rishisalvi'],
-  ['Resume', 'files/rishi-salvi-resume.pdf'],
+  ['Resume', '/files/rishi-salvi-resume.pdf'],
 ];
 
 const papers = [
   {
     title: 'An Explainable CNN-BiGRU Model for Arrhythmia Classification from ECG Signals',
-    pages: '316–319', short: 'AIxSET 2024',
-    finding: 'A nine-layer network that tells **five heart rhythms** apart, built from 1,700 recordings of each. It reached **94.44% accuracy**, and it highlights the parts of the signal behind every answer so that a person can check its reasoning.',
+    pages: '316–319', short: 'IEEE AIxSET 2024',
+    finding: 'A nine-layer network that tells five heart rhythms apart, scored on a held-out 20% of recordings. It reached **94.44% accuracy** and an **AUC of 0.9933**.',
+    points: [
+      'Atrial fibrillation was the easiest to catch, with **99.12% recall**.',
+      'Irregular rhythm was the hardest, with an F1 score of 0.899.',
+      'LIME marks the 15 parts of each signal that mattered most, so a person can check the reasoning.',
+    ],
     href: 'https://ieeexplore.ieee.org/abstract/document/10771053',
+    doi: '10.1109/AIxSET62544.2024.00054',
+    more: '/work/ecg/#the-rhythm-model',
     tone: tone(3),
   },
   {
     title: 'Detecting Sinus Bradycardia From ECG Signals Using Signal Processing and Machine Learning',
     pages: '44–51', short: 'IEEE AIMHC 2024',
-    finding: 'Six models look for a heart rate that stays too slow, using **18 features** of the ECG, including how much the gap between beats varies. The best one reached **98% accuracy** in 10-fold cross-validation on 50 patients.',
+    finding: 'Six models look for a heart rate that stays too slow. The best reached **98% accuracy** in 10-fold cross-validation on 50 patients.',
+    points: [
+      '**18 features** describe the shape of each beat and how much the gap between beats varies.',
+      'Reducing those features with PCA raised accuracy by 3.5% on average.',
+      'Tuning took the support vector machine from 54% to 88.5%.',
+    ],
     href: 'https://ieeexplore.ieee.org/abstract/document/10504361',
+    doi: '10.1109/AIMHC59811.2024.00016',
+    more: '/work/ecg/#the-bradycardia-models',
     tone: tone(1),
   },
 ];
@@ -47,14 +59,16 @@ const posters = [
     title: 'Synthetic data versus augmented data for classifying X-rays and patient records',
     finding: 'Medical datasets are often small and lopsided. I generated **20,000 chest X‑rays** to fill the gaps, then compared them with real and augmented data. Generated scans came out ahead on at least one measure in **six of eight tests**.',
     award: 'Synopsys Championship 2026, 1st Award. California Science and Engineering Fair qualifier.',
-    file: 'files/synthetic-data-poster-2026',
+    file: '/files/synthetic-data-poster-2026',
+    more: '/work/synthetic-x-rays/',
     tone: tone(2),
   },
   {
     title: 'Countering antibiotic resistance with protein analysis and virtual drug screening',
     finding: 'A search that starts with **100,000 protein entries** and ends with one promising drug match, in **under 10 hours** of computing. In simulation, that match bound more tightly than levofloxacin, ciprofloxacin, and azithromycin.',
     award: 'Synopsys Championship 2025, Honorable Mention.',
-    file: 'files/antibiotic-resistance-poster-2025',
+    file: '/files/antibiotic-resistance-poster-2025',
+    more: '/work/protein-docking/',
     tone: tone(0),
   },
 ];
@@ -62,24 +76,37 @@ const posters = [
 const experience = [
   {
     dates: 'Sep 2026 – Present', role: 'Startup Analyst', place: 'Phoenix Consulting Group, UC Berkeley', id: 'outreach',
-    did: 'Consulting for CareHive. I analyzed **921K+ member claims**, found the email failure blocking **64% of outreach**, and helped design a bilingual pilot for 102K+ members.',
+    did: 'Consulting for CareHive: claims analysis, interviews with member navigation leaders, and pilot design.',
+    outcome: 'Found the email failure blocking **64% of outreach** in a **$173.8M savings pool**, across **921K+ member claims**. Helped design a bilingual, multichannel pilot for **102K+ members**.',
   },
   {
     dates: 'Apr 2024 – Present', role: 'Student Researcher', place: 'Gevaert Lab, Stanford University', id: 'breast-imaging',
-    did: 'I curated **800+ masks**, trained a model on them, and used it to outline **676K+ mammograms** for breast cancer research across the lab.',
+    did: 'Dataset curation, SegFormer training and testing, and large-scale inference for breast cancer research.',
+    outcome: 'Curated **800+ masks** and delivered outlines for **676K+ mammograms**, used across the lab.',
   },
   {
     dates: 'Jun 2025', role: 'Summer Research Intern', place: 'Stanford AIMI', id: 'chest-x-rays',
-    did: 'One of **48 interns** chosen from **1,500+ applicants**. I built one model that decides whether an X-ray shows pneumonia, and another that points to where it is.',
+    did: 'Built a vision transformer ensemble to detect pneumonia and a YOLOv11 detector to locate it, then fused the two.',
+    outcome: 'Reached **0.904 AUROC**. One of **48 interns** chosen from **1,500+ applicants**.',
   },
   {
     dates: 'Feb 2025 – Jun 2025', role: 'Software Engineer Intern', place: 'Respiris', id: 'coaching-app',
-    did: 'I built **full-stack features** for a career coaching app, working directly with the founder and the coaches who would use them.',
+    did: 'Full-stack development with React and Google APIs, working directly with the founder and career coaches.',
+    outcome: 'Built features that make it simpler for **coaches and clients** to work together.',
   },
   {
     dates: 'Apr 2024 – May 2025', role: 'Student Researcher', place: 'Sean Wu Lab, Stanford University', id: 'heart-cells',
-    did: 'I studied how single heart cells group together in hypoplastic left heart syndrome, and researched **100+ genes** that may be linked to it.',
+    did: 'Single-cell RNA sequencing analysis of how cells cluster in hypoplastic left heart syndrome.',
+    outcome: 'Researched **100+ candidate genes** and the biological pathways they belong to.',
   },
+];
+const skills = [
+  ['Outlining and labeling medical images', 'SegFormer, ITK-SNAP, LabelMe, and QuPath'],
+  ['Classifying and detecting', 'PyTorch, TensorFlow, vision transformers, YOLOv11, and CNNs'],
+  ['Reading signals over time', 'GRUs, NeuroKit2, and LIME for explaining predictions'],
+  ['Generating data', 'DCGANs and the Synthetic Data Vault'],
+  ['Drug discovery and cell biology', 'DeepPurpose, AutoDock Vina, and Seurat'],
+  ['Building software', 'Python, Java, C++, R, SQL, Gleam, and React'],
 ];
 const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
 ---
@@ -114,8 +141,9 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
 
         <div class="intro">
           <p>Medicine shouldn't have to wait for something to go wrong.</p>
-          <p>I use machine learning to help catch disease earlier, make decisions clearer, and put good care within more people's reach.</p>
+          <p>I build machine learning systems for biomedical applications, from dataset curation and model development to evaluation and large-scale inference.</p>
           <p class="meta">Bioengineering and EECS at UC Berkeley. Research at Stanford.</p>
+          <p class="actions"><a href="/files/rishi-salvi-resume.pdf">View Resume</a><a href="#work">Explore Projects</a></p>
         </div>
 
         <nav class="projects" aria-label="Projects">
@@ -154,12 +182,23 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
                 <p class="meta">{p.data.place}, {p.data.dates}</p>
                 <p class="result">{p.data.result}</p>
                 <p>{p.data.why}</p>
+                <p><b>My part:</b> {p.data.mine}</p>
+                {p.id === 'outreach' && (
+                  <dl class="figures">{p.data.facts.map(([value, label]) => <div><dt>{value}</dt><dd>{label}</dd></div>)}</dl>
+                )}
                 {p.data.slider && (
                   <div class="slide">
                     <label for={`${p.id}-slider`}>{p.data.slider.label}</label>
                     <input id={`${p.id}-slider`} type="range" min="0" max="1" step="0.01" value="0" data-state={p.id} />
                     <p class="ends" aria-hidden="true"><span>{p.data.slider.from}</span><span>{p.data.slider.to}</span></p>
                   </div>
+                )}
+                {p.id === 'breast-imaging' && (
+                  <fieldset class="parts pills">
+                    <legend>Turn it over</legend>
+                    <label><input type="radio" name="view" value="0" checked /> MLO, from the side</label>
+                    <label><input type="radio" name="view" value="1" /> CC, from above</label>
+                  </fieldset>
                 )}
                 {p.id === 'breast-imaging' && (
                   <fieldset class="parts">
@@ -169,13 +208,20 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
                     <label><input type="radio" name="part" value="2" /> Pectoralis muscle</label>
                   </fieldset>
                 )}
-                {p.id === 'chest-x-rays' && (
-                  <div class="slide">
-                    <p class="breath" aria-hidden="true">Inhale</p>
-                    <label for="breaths">Change the breathing rate</label>
-                    <input id="breaths" type="range" min="6" max="30" value="12" />
-                    <output for="breaths">12 breaths a minute</output>
-                  </div>
+                {p.id === 'outreach' && (
+                  <fieldset class="parts pills">
+                    <legend>Follow 100 messages</legend>
+                    <label><input type="radio" name="sent" value="0" /> As planned</label>
+                    <label><input type="radio" name="sent" value="1" checked /> What happened</label>
+                    <p class="tally" aria-live="polite">36 arrive. 64 stop at the email failure.</p>
+                  </fieldset>
+                )}
+                {p.id === 'coaching-app' && (
+                  <fieldset class="parts pills">
+                    <legend>Follow the conversation</legend>
+                    <label><input type="radio" name="side" value="1" checked /> Client</label>
+                    <label><input type="radio" name="side" value="2" /> Coach</label>
+                  </fieldset>
                 )}
                 {p.id === 'ecg' && (
                   <div class="rate">
@@ -189,10 +235,14 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
                     <p class="reading" aria-live="polite"><strong>{rhythms.normal.note}</strong> My model caught {rhythms.normal.caught}% of these.</p>
                   </div>
                 )}
-                <details>
-                  <summary>How I did it</summary>
-                  <p.Body />
-                </details>
+                {p.data.page ? (
+                  <a class="more" href={`/work/${p.id}/`}>How I did it</a>
+                ) : (
+                  <details>
+                    <summary>How I did it</summary>
+                    <p.Body />
+                  </details>
+                )}
                 {p.data.links.length > 0 && <p class="links">{p.data.links.map((l) => <a href={l.href}>{l.label}</a>)}</p>}
               </article>
             ))}
@@ -207,7 +257,9 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
             <li style={p.tone}>
               <h3><a href={p.href}>{p.title}</a></h3>
               <p set:html={mark(p.finding)} />
-              <p class="meta">{p.short}, pages {p.pages}. Sole author.</p>
+              <ul class="points">{p.points.map((t) => <li set:html={mark(t)} />)}</ul>
+              <p class="meta">{p.short}, pages {p.pages}. Sole author. DOI {p.doi}</p>
+              <p class="links"><a href={p.href}>Read it on IEEE Xplore</a><a href={p.more}>How the model works</a></p>
             </li>
           ))}
           {posters.map((p) => (
@@ -216,6 +268,7 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
               <h3><a href={`${p.file}.pdf`}>{p.title}</a></h3>
               <p set:html={mark(p.finding)} />
               <p class="meta">{p.award}</p>
+              <p class="links"><a href={`${p.file}.pdf`}>Open the poster</a><a href={p.more}>Methods and results</a></p>
             </li>
           ))}
         </ul>
@@ -230,7 +283,8 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
               <div>
                 <h3>{e.role}</h3>
                 <p class="place">{e.place}</p>
-                <p class="did" set:html={mark(e.did)} />
+                <p class="did">{e.did}</p>
+                <p class="did" set:html={mark(e.outcome)} />
               </div>
               <a href={`#${e.id}`}>{name(e.id)}</a>
             </li>
@@ -256,21 +310,21 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
             <h3>Catch it early</h3>
             <p>
               Problems are easier to act on when they are found sooner. That is why I work with signals people already collect, like{' '}
-              <a href="#ecg">heartbeats</a>, <a href="#chest-x-rays">chest X-rays</a>, and <a href="#breast-imaging">mammograms</a>.
+              <a href="#ecg">heartbeats</a> and <a href="#breast-imaging">scans</a>.
             </p>
           </li>
           <li style={tone(1)}>
             <h3>Show the reasoning</h3>
             <p>
-              A result is hard to trust if nobody can see where it came from. My rhythm model <a href="#papers">marks the parts of the signal it used</a>,
-              and my pneumonia model points to a place on the X-ray.
+              A result is hard to trust if nobody can see where it came from. A model should <a href="/work/ecg/#showing-the-reasoning">point at its evidence</a>,
+              so the person using it can check it.
             </p>
           </li>
           <li style={tone(2)}>
             <h3>Reach more people</h3>
             <p>
-              Good tools should not stop at the easiest cases. I have generated scans for <a href="#synthetic-x-rays">conditions with too little data</a>,
-              and helped plan <a href="#outreach">outreach in two languages</a>.
+              Good tools should not stop at the easiest cases. That means <a href="/work/synthetic-x-rays/">conditions with too little data</a>, and{' '}
+              <a href="/work/outreach/">people that messages never reach</a>.
             </p>
           </li>
         </ul>
@@ -288,29 +342,16 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
             <div style={tone(1)}>
             <h3>Outside the lab</h3>
             <p>
-              I hold a <b>1st Dan Black Belt in Taekwondo</b>. I have also competed in Math, where I qualified for the AIME, and in Speech and Debate,
-              where I reached the semifinals of the John Lewis SVUDL Invitational.
+              I hold a <b>1st Dan Black Belt in Taekwondo</b>. I have also competed in Math, and in Speech and Debate.
             </p>
-            </div>
-            <div style={tone(2)}>
-            <h3>Tools I use</h3>
             <p>
-              Python, Java, C++, R, SQL, and Gleam for <b>code</b>. PyTorch, TensorFlow, and SegFormer for <b>models</b>. ITK-SNAP, LabelMe, and QuPath for{' '}
-              <b>images</b>. Seurat, AutoDock Vina, and DeepPurpose for <b>biology</b>. React for the <b>web</b>.
+              AIME Qualifier. Math Kangaroo, 13th and 14th in the Nation. John Lewis SVUDL Invitational Semifinalist, and 6th Place Finalist at
+              SVUDL Ryan Mills.
             </p>
             </div>
           </div>
-          <dl>
-            <dt style={tone(2)}>1st Award, Synopsys Championship</dt>
-            <dd>2026, Biological Science and Engineering. For the generated X-rays, which also qualified for the California Science and Engineering Fair.</dd>
-            <dt style={tone(0)}>Honorable Mention, Synopsys Championship</dt>
-            <dd>2025, Biological Science and Engineering. For the search for drugs against resistant E.&nbsp;coli.</dd>
-            <dt style={tone(1)}>AIME Qualifier</dt>
-            <dd>The American Invitational Mathematics Examination, open to top scorers on the AMC.</dd>
-            <dt style={tone(3)}>Math Kangaroo, 13th and 14th in the Nation</dt>
-            <dd>An international math contest for students in grades 1 to 12.</dd>
-            <dt style={tone(1)}>Speech and Debate, SVUDL</dt>
-            <dd>John Lewis Invitational Semifinalist, and 6th Place Finalist at Ryan Mills.</dd>
+          <dl class="skills">
+            {skills.map(([use, tools], i) => <><dt style={tone(i)}>{use}</dt><dd>{tools}</dd></>)}
           </dl>
         </div>
       </section>
@@ -418,8 +459,6 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
         heights.splice(0, steps);
         draw();
       }
-      const breathWord = document.querySelector('.breath')!;
-      const onBreath = (inward: boolean) => (breathWord.textContent = inward ? 'Inhale' : 'Exhale');
 
       // Work: the drawing stays put and becomes each project as it scrolls past. Loaded only when it is close.
       const work = document.querySelector<HTMLElement>('.split .view')!;
@@ -428,7 +467,7 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
       new IntersectionObserver((entries, o) => {
         if (!entries.some((e) => e.isIntersecting)) return;
         o.disconnect();
-        working = mount(work, { first: at, onBeat, onBreath, onState });
+        working = mount(work, { first: at, onBeat, onState });
         working.show(at);
         working.scene.then((s) => s?.setRhythm(rhythm));
       }, { rootMargin: '500px' }).observe(document.querySelector('.split')!);
@@ -447,7 +486,7 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
         const ideas = mind.querySelectorAll('.ideas li');
         const choose = async (i: number) => {
           ideas.forEach((idea, n) => idea.classList.toggle('on', n === i));
-          (await scene)?.light(i);
+          (await scene)?.light('brain', i);
         };
         choose(0);
         ideas.forEach((idea, i) => {
@@ -456,19 +495,25 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
         });
       }, { rootMargin: '500px' }).observe(mind);
 
-      for (const radio of document.querySelectorAll<HTMLInputElement>('[name=part]'))
-        radio.addEventListener('change', async () => (await working?.scene)?.light(Number(radio.value)));
-      const breaths = document.querySelector<HTMLInputElement>('#breaths')!;
-      breaths.addEventListener('input', async () => {
-        breaths.nextElementSibling!.textContent = `${breaths.value} breaths a minute`;
-        (await working?.scene)?.breathe(Number(breaths.value));
-      });
+      const radios = (name: string) => [...document.querySelectorAll<HTMLInputElement>(`[name=${name}]`)];
+      for (const [name, shape] of [['part', 'breast-imaging'], ['side', 'coaching-app']] as const)
+        for (const radio of radios(name)) radio.addEventListener('change', async () => (await working?.scene)?.light(shape, Number(radio.value)));
+      for (const [name, shape] of [['view', 'breast-imaging'], ['sent', 'outreach']] as const)
+        for (const radio of radios(name))
+          radio.addEventListener('change', async () => {
+            await working?.show(shape);
+            (await working?.scene)?.state(Number(radio.value));
+          });
+      const tally = document.querySelector('.tally')!;
+      for (const radio of radios('sent'))
+        radio.addEventListener('change', () => (tally.textContent = radio.value === '1' ? '36 arrive. 64 stop at the email failure.' : 'All 100 should arrive.'));
 
       // Each project's slider moves its drawing between two states. The drawing plays it once by itself first.
       const sliders = new Map([...document.querySelectorAll<HTMLInputElement>('[data-state]')].map((s) => [s.dataset.state, s]));
       function onState(name: ShapeName, state: number) {
         const s = sliders.get(name);
         if (s) s.value = `${state}`;
+        if (name === 'breast-imaging') radios('view')[state].checked = true;
       }
       for (const [name, s] of sliders)
         s.addEventListener('input', async () => {

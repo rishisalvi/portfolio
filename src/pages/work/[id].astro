@@ -1,0 +1,45 @@
+---
+import { getCollection, render } from 'astro:content';
+import '@fontsource-variable/archivo/wdth.css';
+import '../../styles.css';
+import { tone } from '../../tones';
+
+export async function getStaticPaths() {
+  const all = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order);
+  const pages = all.filter((p) => p.data.page);
+  return pages.map((p, i) => ({ params: { id: p.id }, props: { p, next: pages[(i + 1) % pages.length], index: all.indexOf(p) } }));
+}
+const { p, next, index } = Astro.props;
+const { Content } = await render(p);
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{`${p.data.title}, Rishi Salvi`}</title>
+    <meta name="description" content={p.data.result} />
+    <meta property="og:title" content={`${p.data.title}, Rishi Salvi`} />
+    <meta property="og:description" content={p.data.result} />
+    <meta name="theme-color" content="#0B0D12" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <main class="note" style={tone(index)}>
+      <header><a href={`/#${p.id}`}>← Rishi Salvi</a><a href="/files/rishi-salvi-resume.pdf">Resume</a></header>
+      <div class="top">
+        <div>
+          <h1>{p.data.title.replace('X-', 'X\u2011')}</h1>
+          <p class="meta">{p.data.place}, {p.data.dates}</p>
+          <p class="result">{p.data.result}</p>
+          <p><b>My part:</b> {p.data.mine}</p>
+          <dl class="figures">{p.data.facts.map(([value, label]) => <div><dt>{value}</dt><dd>{label}</dd></div>)}</dl>
+          {p.data.links.length > 0 && <p class="links">{p.data.links.map((l) => <a href={l.href}>{l.label}</a>)}</p>}
+        </div>
+        <img src={`/stills/${p.id}.webp`} alt="" />
+      </div>
+      <div class="prose"><Content /></div>
+      <p class="next"><a class="more" href={`/work/${next.id}/`}>Next: {next.data.title}</a></p>
+    </main>
+  </body>
+</html>

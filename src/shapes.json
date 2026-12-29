@@ -36,7 +36,10 @@
       "tilt": 0,
       "yaw": -0.25,
       "flat": true,
-      "parts": true
+      "second": "breast-imaging-2",
+      "rest": 0,
+      "parts": 0,
+      "faces": true
     },
     "chest-x-rays": {
       "file": "chest-x-rays",
@@ -81,21 +84,22 @@
     "protein-docking": {
       "file": "protein-docking",
       "heat": [
-        0.079,
-        0.02,
-        0.115
+        0.208,
+        -0.064,
+        0.264
       ],
-      "radius": 0.42,
+      "radius": 0.5,
       "stretch": [
         1,
         1,
         1
       ],
-      "tilt": 16,
-      "yaw": -0.3,
+      "tilt": 14,
+      "yaw": -0.35,
       "flat": false,
       "second": "protein-docking-2",
-      "rest": 1
+      "rest": 1,
+      "tint": 0.5
     },
     "heart-cells": {
       "file": "heart-cells",
@@ -119,9 +123,9 @@
     "outreach": {
       "file": "outreach",
       "heat": [
-        0.005,
-        -0.008,
-        -0.005
+        0.0,
+        0.028,
+        0.0
       ],
       "radius": 0.62,
       "stretch": [
@@ -129,11 +133,11 @@
         1,
         1
       ],
-      "tilt": 20,
+      "tilt": 24,
       "yaw": 0.0,
       "flat": true,
       "second": "outreach-2",
-      "rest": 0
+      "rest": 1
     },
     "brain": {
       "file": "brain",
@@ -174,20 +178,21 @@
       "file": "coaching-app",
       "heat": [
         0.0,
-        -0.034,
+        -0.068,
         0.0
       ],
-      "radius": 0.42,
+      "radius": 1,
       "stretch": [
         1,
         1,
         1
       ],
-      "tilt": 34,
-      "yaw": 0.0,
-      "flat": true,
+      "tilt": 56,
+      "yaw": 0.35,
+      "flat": false,
       "second": "coaching-app-2",
-      "rest": 1
+      "rest": 1,
+      "parts": 1
     }
   }
 }

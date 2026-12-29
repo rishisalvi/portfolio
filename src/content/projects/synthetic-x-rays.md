@@ -11,6 +11,6 @@ links:
   - { label: "View the poster", href: "files/synthetic-data-poster-2026.pdf" }
 ---
 
-I trained a generator (a DCGAN) on four conditions and compared three kinds of training data: real, augmented and generated. The largest gain was for enlarged hearts, with 24% in recall and 14% in F1.
+I trained a generator (a DCGAN) on four conditions and compared three kinds of training data: real, augmented, and generated. The largest gain was for enlarged hearts, with 24% in recall and 14% in F1.
 
 I ran the same test on patient records. Generated records improved both accuracy and recall on four of six datasets.

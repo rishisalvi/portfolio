@@ -11,4 +11,4 @@ slider: { label: "Let the blocked messages through", from: "Today", to: "All lan
 
 I went through 921K+ member claims and found an email failure that blocked 64% of outreach in a $173.8M savings pool.
 
-I also interviewed member navigation leaders. That shaped a bilingual pilot that reaches 102K+ members through more than one channel.
+I also interviewed member navigation leaders. That shaped a bilingual pilot designed to reach 102K+ members through more than one channel.

@@ -98,6 +98,11 @@ input:focus-visible { outline-offset: -5px; }
 .papers p { margin-bottom: 0.6rem; }
 .papers img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: top; margin-bottom: 1.1rem; }
 .roles li { display: grid; gap: 0.2rem; padding: 1.1rem 0; border-top: 1px solid var(--rule); }
+.roles h3, .facts h3, .ideas h3 { font-size: 1.25rem; font-weight: 700; line-height: 1.25; margin-bottom: 0.25rem; }
+.did { color: var(--quiet); max-width: 38em; margin-top: 0.5rem; text-wrap: pretty; }
+.ideas { display: grid; gap: 2rem 4vw; margin-bottom: 4rem; }
+.ideas p { text-wrap: pretty; }
+.facts h3:not(:first-child) { margin-top: 2rem; }
 .roles a { justify-self: start; padding: 0.4rem 0; font-weight: 600; }
 .lead { font-size: clamp(1.5rem, 3vw, 2.75rem); line-height: 1.22; font-weight: 600; letter-spacing: -0.015em; max-width: 26em; margin-bottom: 3rem; text-wrap: pretty; }
 .facts { display: grid; gap: 2.25rem; }
@@ -105,7 +110,8 @@ dt { font-weight: 700; margin-top: 1.1rem; }
 dt:first-child { margin-top: 0; }
 dd { margin: 0.25rem 0 0; color: var(--quiet); }
 footer { margin-top: 6rem; padding: 2rem var(--edge) 2.5rem; border-top: 1px solid var(--rule); }
-footer p { font-size: clamp(1.375rem, 4vw, 3rem); font-weight: 800; font-stretch: 125%; letter-spacing: -0.02em; line-height: 1.2; }
+.mail { font-size: clamp(1.375rem, 4vw, 3rem); font-weight: 800; font-stretch: 125%; letter-spacing: -0.02em; line-height: 1.2; }
+footer .lead { font-size: 1.25rem; font-weight: 400; letter-spacing: 0; margin-bottom: 1rem; }
 footer .contact { justify-content: flex-start; margin-top: 0.75rem; }
 
 @media (min-width: 60rem) {
@@ -133,7 +139,8 @@ footer .contact { justify-content: flex-start; margin-top: 0.75rem; }
   article { min-height: 92svh; padding: 3rem 0; scroll-margin-top: 0; display: flex; flex-direction: column; justify-content: center; }
   .block { padding-top: 9rem; }
   .papers { grid-template-columns: 1fr 1fr; }
-  .roles li { grid-template-columns: 13rem 1fr 13rem; align-items: baseline; }
+  .ideas { grid-template-columns: repeat(3, 1fr); }
+  .roles li { padding: 1.75rem 0; column-gap: 2vw; grid-template-columns: 12rem 1fr 11rem; align-items: baseline; }
   .facts { grid-template-columns: 1.25fr 1fr; gap: 6vw; }
 }
 @media (prefers-reduced-motion: reduce) { .name { transition: none; } }

@@ -22,13 +22,13 @@ const papers = [
   {
     title: 'An Explainable CNN-BiGRU Model for Arrhythmia Classification from ECG Signals',
     pages: '316–319', short: 'AIxSET 2024',
-    finding: 'Tells five heart rhythms apart and shows which parts of the signal led to each answer.',
+    finding: 'A nine-layer network that tells five heart rhythms apart, built from 1,700 recordings of each. It reached 94.44% accuracy, and it highlights the parts of the signal behind every answer so that a person can check its reasoning.',
     href: 'https://ieeexplore.ieee.org/abstract/document/10771053',
   },
   {
     title: 'Detecting Sinus Bradycardia From ECG Signals Using Signal Processing and Machine Learning',
     pages: '44–51', short: 'IEEE AIMHC 2024',
-    finding: 'Compares six models that look for a slow heart rate, using 18 features of the ECG.',
+    finding: 'Six models look for a heart rate that stays too slow, using 18 features of the ECG, including how much the gap between beats varies. The best one reached 98% accuracy in 10-fold cross-validation on 50 patients.',
     href: 'https://ieeexplore.ieee.org/abstract/document/10504361',
   },
 ];
@@ -36,22 +36,39 @@ const papers = [
 const posters = [
   {
     title: 'Synthetic data versus augmented data for classifying X-rays and patient records',
+    finding: 'Medical datasets are often small and lopsided. I generated 20,000 chest X-rays to fill the gaps, then compared them with real and augmented data. Generated scans came out ahead on at least one measure in six of eight tests.',
     award: 'Synopsys Championship 2026, 1st Award. California Science and Engineering Fair qualifier.',
     file: 'files/synthetic-data-poster-2026',
   },
   {
     title: 'Countering antibiotic resistance with protein analysis and virtual drug screening',
+    finding: 'A search that starts with 100,000 protein entries and ends with one promising drug match, in under 10 hours of computing. In simulation, that match bound more tightly than levofloxacin, ciprofloxacin, and azithromycin.',
     award: 'Synopsys Championship 2025, Honorable Mention.',
     file: 'files/antibiotic-resistance-poster-2025',
   },
 ];
 
 const experience = [
-  ['Sep 2026 – Present', 'Startup Analyst', 'Phoenix Consulting Group, UC Berkeley', 'outreach'],
-  ['Apr 2024 – Present', 'Student Researcher', 'Gevaert Lab, Stanford University', 'breast-imaging'],
-  ['Jun 2025', 'Summer Research Intern', 'Stanford AIMI', 'chest-x-rays'],
-  ['Feb 2025 – Jun 2025', 'Software Engineer Intern', 'Respiris', 'coaching-app'],
-  ['Apr 2024 – May 2025', 'Student Researcher', 'Sean Wu Lab, Stanford University', 'heart-cells'],
+  {
+    dates: 'Sep 2026 – Present', role: 'Startup Analyst', place: 'Phoenix Consulting Group, UC Berkeley', id: 'outreach',
+    did: 'Consulting for CareHive. I analyzed 921K+ member claims, found the email failure blocking 64% of outreach, and helped design a bilingual pilot for 102K+ members.',
+  },
+  {
+    dates: 'Apr 2024 – Present', role: 'Student Researcher', place: 'Gevaert Lab, Stanford University', id: 'breast-imaging',
+    did: 'I curated 800+ masks, trained a model on them, and used it to outline 676K+ mammograms for breast cancer research across the lab.',
+  },
+  {
+    dates: 'Jun 2025', role: 'Summer Research Intern', place: 'Stanford AIMI', id: 'chest-x-rays',
+    did: 'One of 48 interns chosen from 1,500+ applicants. I built one model that decides whether an X-ray shows pneumonia, and another that points to where it is.',
+  },
+  {
+    dates: 'Feb 2025 – Jun 2025', role: 'Software Engineer Intern', place: 'Respiris', id: 'coaching-app',
+    did: 'I built full-stack features for a career coaching app, working directly with the founder and the coaches who would use them.',
+  },
+  {
+    dates: 'Apr 2024 – May 2025', role: 'Student Researcher', place: 'Sean Wu Lab, Stanford University', id: 'heart-cells',
+    did: 'I studied how single heart cells group together in hypoplastic left heart syndrome, and researched 100+ genes that may be linked to it.',
+  },
 ];
 const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
 ---
@@ -86,7 +103,7 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
 
         <div class="intro">
           <p>Medicine shouldn't have to wait for something to go wrong.</p>
-          <p>I use machine learning to help catch disease earlier, make decisions clearer and put good care within more people's reach.</p>
+          <p>I use machine learning to help catch disease earlier, make decisions clearer, and put good care within more people's reach.</p>
           <p class="meta">Bioengineering and EECS at UC Berkeley. Research at Stanford.</p>
         </div>
 
@@ -186,6 +203,7 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
             <li>
               <a href={`${p.file}.pdf`} tabindex="-1" aria-hidden="true"><img src={`${p.file}.webp`} alt="" loading="lazy" /></a>
               <h3><a href={`${p.file}.pdf`}>{p.title}</a></h3>
+              <p>{p.finding}</p>
               <p class="meta">{p.award}</p>
             </li>
           ))}
@@ -195,11 +213,15 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
       <section class="block" id="experience" aria-labelledby="experience-title">
         <h2 class="title" id="experience-title">Experience</h2>
         <ol class="roles">
-          {experience.map(([dates, role, place, id]) => (
+          {experience.map((e) => (
             <li>
-              <span class="meta">{dates}</span>
-              <span><strong>{role}</strong><br />{place}</span>
-              <a href={`#${id}`}>{name(id)}</a>
+              <span class="meta">{e.dates}</span>
+              <div>
+                <h3>{e.role}</h3>
+                <p>{e.place}</p>
+                <p class="did">{e.did}</p>
+              </div>
+              <a href={`#${e.id}`}>{name(e.id)}</a>
             </li>
           ))}
         </ol>
@@ -208,38 +230,69 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
       <section class="block about" id="about" aria-labelledby="about-title">
         <h2 class="title" id="about-title">About</h2>
         <p class="lead">
-          I'm curious about what happens when machine learning meets medicine: catching problems sooner, giving people clearer
-          answers, and building tools more people can use.
+          I'm curious about what happens when machine learning meets medicine. Three ideas run through almost everything I work on.
         </p>
+        <ul class="ideas">
+          <li>
+            <h3>Catch it early</h3>
+            <p>
+              Problems are easier to act on when they are found sooner. That is why I work with signals people already collect, like{' '}
+              <a href="#ecg">heartbeats</a>, <a href="#chest-x-rays">chest X-rays</a>, and <a href="#breast-imaging">mammograms</a>.
+            </p>
+          </li>
+          <li>
+            <h3>Show the reasoning</h3>
+            <p>
+              A result is hard to trust if nobody can see where it came from. My rhythm model <a href="#papers">marks the parts of the signal it used</a>,
+              and my pneumonia model points to a place on the X-ray.
+            </p>
+          </li>
+          <li>
+            <h3>Reach more people</h3>
+            <p>
+              Good tools should not stop at the easiest cases. I have generated scans for <a href="#synthetic-x-rays">conditions with too little data</a>,
+              and helped plan <a href="#outreach">outreach in two languages</a>.
+            </p>
+          </li>
+        </ul>
         <div class="facts">
           <div>
+            <h3>My path so far</h3>
             <p>
-              In high school in Cupertino I wrote <a href="#papers">two papers on reading ECGs</a>. One of them shows which parts of the
-              signal led to each answer, because a result is hard to trust if nobody can see where it came from.
+              I started in high school in Cupertino, where I wrote two papers on reading ECGs and joined two research labs at Stanford. After a
+              summer at Stanford AIMI, I came to UC Berkeley to study Bioengineering and EECS. I still work with the Gevaert Lab.
             </p>
+            <p>B.S. expected May 2029. GPA 4.0/4.0.</p>
+            <h3>Outside the lab</h3>
             <p>
-              I have also worked on <a href="#breast-imaging">mammograms</a>, <a href="#heart-cells">heart cells</a> and{' '}
-              <a href="#protein-docking">resistant bacteria</a>. I now study Bioengineering and EECS at UC Berkeley, class of 2029.
+              I hold a 1st Dan Black Belt in Taekwondo. I have also competed in Math, where I qualified for the AIME, and in Speech and Debate,
+              where I reached the semifinals of the John Lewis SVUDL Invitational.
             </p>
-            <p>Away from the screen, I have a 1st Dan black belt in taekwondo and have competed in math and debate.</p>
+            <h3>Tools I use</h3>
+            <p>
+              Python, Java, C++, R, SQL, and Gleam for code. PyTorch, TensorFlow, and SegFormer for models. ITK-SNAP, LabelMe, and QuPath for
+              images. Seurat, AutoDock Vina, and DeepPurpose for biology. React for the web.
+            </p>
           </div>
           <dl>
-            <dt>Awards</dt>
-            <dd>Synopsys Championship, 1st Award 2026 and Honorable Mention 2025</dd>
-            <dd>California Science and Engineering Fair qualifier</dd>
-            <dd>AIME qualifier, Math Kangaroo national rank 13 and 14</dd>
-            <dd>SVUDL debate, 6th place finalist</dd>
-            <dt>Tools I use</dt>
-            <dd>Python, Java, C++, R, SQL</dd>
-            <dd>PyTorch, TensorFlow, React</dd>
-            <dd>Seurat, AutoDock Vina, ITK-SNAP, QuPath</dd>
+            <dt>1st Award, Synopsys Championship</dt>
+            <dd>2026, Biological Science and Engineering. For the generated X-rays, which also qualified for the California Science and Engineering Fair.</dd>
+            <dt>Honorable Mention, Synopsys Championship</dt>
+            <dd>2025, Biological Science and Engineering. For the search for drugs against resistant E.&nbsp;coli.</dd>
+            <dt>AIME Qualifier</dt>
+            <dd>The American Invitational Mathematics Examination, open to top scorers on the AMC.</dd>
+            <dt>Math Kangaroo, 13th and 14th in the Nation</dt>
+            <dd>An international math contest for students in grades 1 to 12.</dd>
+            <dt>Speech and Debate, SVUDL</dt>
+            <dd>John Lewis Invitational Semifinalist, and 6th Place Finalist at Ryan Mills.</dd>
           </dl>
         </div>
       </section>
     </main>
 
     <footer>
-      <p><a href="mailto:rishi.salvi@berkeley.edu">rishi.salvi@berkeley.edu</a></p>
+      <p class="lead">Working on something that could help people sooner? I would like to hear about it.</p>
+      <p class="mail"><a href="mailto:rishi.salvi@berkeley.edu">rishi.salvi@berkeley.edu</a></p>
       <ul class="contact">{contact.slice(1).map(([label, href]) => <li><a href={href}>{label}</a></li>)}</ul>
     </footer>
 

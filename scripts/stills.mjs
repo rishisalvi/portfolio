@@ -10,10 +10,12 @@ await Promise.all(Object.keys(shapes).map(async (name) => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   await page.goto('http://localhost:4377/');
   await page.waitForSelector('canvas');
-  await page.addStyleTag({ content: 'html, body { background: transparent !important } .hero > :not(.stage), main > :not(.hero), footer { visibility: hidden }' });
-  await page.evaluate((n) => document.querySelector(`[data-shape="${n}"]`).dispatchEvent(new PointerEvent('pointerenter')), name);
+  await page.addStyleTag({ content: 'html, body { background: transparent !important } .hero > :not(.stage), main > :not(.hero), footer { visibility: hidden }' + (name === 'brain' ? '.hero { visibility: hidden } main > #about { visibility: visible } #about .mind > :not(.view) { visibility: hidden }' : '') });
+  const stage = page.locator(name === 'brain' ? '.mind .stage' : '.hero .stage');
+  if (name === 'brain') await stage.scrollIntoViewIfNeeded();
+  else await page.evaluate((n) => document.querySelector(`[data-shape="${n}"]`).dispatchEvent(new PointerEvent('pointerenter')), name);
   await page.waitForTimeout(4200);
-  const png = await page.locator('.hero .stage').screenshot({ omitBackground: true });
+  const png = await stage.screenshot({ omitBackground: true });
   const webp = await page.evaluate(async (b64) => {
     const image = new Image();
     image.src = `data:image/png;base64,${b64}`;

@@ -19,6 +19,8 @@ type Spec = {
   breathes?: boolean;
   /** Each strand is a separate part that can be lit. */
   parts?: boolean;
+  /** Areas that can be lit one at a time. */
+  spots?: number[][];
 };
 const specs = data.shapes as Record<ShapeName, Spec>;
 
@@ -138,8 +140,9 @@ const lineFragment = /* glsl */ `
   in float vDepth;
   const vec3 bone = vec3(0.925, 0.910, 0.882);
   const vec3 dark = vec3(0.043, 0.051, 0.071);
+  const vec3 shade = vec3(0.66, 0.50, 1.0);
   vec3 ramp(float h) {
-    vec3 c = mix(vec3(0.357, 0.165, 0.525), vec3(0.820, 0.286, 0.357), smoothstep(0.0, 0.35, h));
+    vec3 c = mix(vec3(0.50, 0.27, 0.80), vec3(0.900, 0.290, 0.400), smoothstep(0.0, 0.35, h));
     c = mix(c, vec3(0.949, 0.561, 0.231), smoothstep(0.35, 0.65, h));
     return mix(c, vec3(0.984, 0.906, 0.631), smoothstep(0.65, 0.95, h));
   }
@@ -147,7 +150,8 @@ const lineFragment = /* glsl */ `
     if (vY < uScan) discard;
     if (uDots > 0.5 && vX > uCut && vPoint % 2 == 1) discard;
     float far = smoothstep(0.1, 1.3, -vDepth - uDistance);
-    vec3 c = mix(dark, bone, vLight * (1.0 - far * 0.45) * (1.0 - uHeatOn * 0.28));
+    // Light side bone, shaded side violet.
+    vec3 c = mix(dark, mix(shade, bone, smoothstep(0.4, 0.85, vLight)), vLight * (1.0 - far * 0.45) * (1.0 - uHeatOn * 0.28));
     float heat = uDots > 0.5 ? 0.75 * smoothstep(uCut - 0.05, uCut + 0.9, vX) : vHeat;
     c = mix(c, ramp(heat), uHeatOn * smoothstep(0.02, 0.14, heat));
     c = mix(c, ramp(vTouch), smoothstep(0.12, 0.5, vTouch));
@@ -336,13 +340,16 @@ export async function start(stage: HTMLElement, { first, onBeat, onBreath, onSta
   let tilt = specs[shown].tilt, yaw = first ? specs[first].yaw : -0.3;
   const turned = new Vector2(), spin = new Vector2(); // by hand: around and over, and how fast it is still turning
   const lean = new Vector2(), leanGoal = new Vector2();
+  const spotGoal = new Vector3();
   let touch = 0, held = false, part = 0, breath = 0, breaths = 12, inward: boolean | undefined; // held: someone is moving the slider
   let sway = 0, beat = 0, count = 0, clock = 0, rhythm: Rhythm = 'normal', cycle = nextCycle(rhythm, 0), lastCycle = cycle, sinceMorph = MORPH, intro = first ? 9 : 0;
   let paused = false, visible = true, dragging = false;
 
   function light(name: ShapeName) {
     const { heat, radius, stretch } = specs[name];
-    uniforms.uSpot.value.set(heat[0], heat[1], heat[2], radius);
+    const [x, y, z] = specs[name].spots?.[part] ?? heat;
+    uniforms.uSpot.value.set(x, y, z, radius);
+    spotGoal.set(x, y, z);
     uniforms.uStretch.value.set(stretch[0], stretch[1], stretch[2]);
     uniforms.uSettles.value = specs[name].rest === 0 ? 0 : 1;
     uniforms.uPart.value = specs[name].parts ? part : -1;
@@ -428,6 +435,8 @@ export async function start(stage: HTMLElement, { first, onBeat, onBreath, onSta
 
     const spec = specs[shown];
     const settle = 1 - Math.exp(-dt * 6);
+    const spot = uniforms.uSpot.value;
+    spot.set(spot.x + (spotGoal.x - spot.x) * settle, spot.y + (spotGoal.y - spot.y) * settle, spot.z + (spotGoal.z - spot.z) * settle, spot.w);
     uniforms.uHeart.value += ((shown === 'ecg' ? 1 : 0) - uniforms.uHeart.value) * settle;
     uniforms.uRound.value += ((spec.flat ? 0 : 1) - uniforms.uRound.value) * settle;
     uniforms.uDots.value = spec.dotted && sinceMorph > MORPH / 2 ? 1 : 0;
@@ -565,10 +574,12 @@ export async function start(stage: HTMLElement, { first, onBeat, onBreath, onSta
       cycle = lastCycle = nextCycle(rhythm, 0);
     },
     breathe: (perMinute: number) => (breaths = perMinute),
-    /** Lights one part of a shape that has parts. */
+    /** Lights one part or area of a shape that has them. */
     light(index: number) {
       part = index;
       if (specs[shown].parts) uniforms.uPart.value = part;
+      const area = specs[shown].spots?.[part];
+      if (area) spotGoal.fromArray(area);
     },
     /** Moves between a shape's two states, 0 to 1. */
     state(value: number) {

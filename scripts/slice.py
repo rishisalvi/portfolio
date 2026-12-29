@@ -255,6 +255,42 @@ def ripples():
     return states[0], (0, 0.1, 0), states[1]
 
 
+def brain():
+    """A drawn brain, not a scan: two folded halves, the cerebellum, and the stem. x is across, y is up, z is forward."""
+    xs, ys, zs = np.arange(-0.85, 0.85, 0.014), np.arange(-0.95, 0.8, 0.014), np.arange(-1.15, 1.1, 0.014)
+    y, z, x = np.meshgrid(ys, zs, xs, indexing='ij')
+    side = np.abs(x)
+
+    def ball(centre, r):
+        d = np.sqrt(sum(((a - c) / s) ** 2 for a, c, s in zip((side, y, z), centre, r)))
+        return (1 - d) * min(r)
+
+    # Winding folds: the places where smoothed noise crosses zero.
+    noise = np.random.default_rng(8).normal(size=x.shape)
+    noise = gaussian_filter(noise, 5.5) - gaussian_filter(noise, 8.5)
+    folds = np.exp(-((noise / noise.std() / 0.42) ** 2))
+    halves = np.maximum(ball((0.3, 0.12, 0), (0.4, 0.58, 0.98)), ball((0.3, 0.0, -0.5), (0.34, 0.42, 0.52)))
+    halves = np.minimum(halves, y + 0.3 + 0.12 * z)
+    temple = ball((0.44, -0.3, 0.12), (0.24, 0.23, 0.56))
+    halves = np.minimum(np.maximum(halves, temple), 0.5 * (side - 0.018)) - 0.075 * folds
+    cleft = np.abs(y + 0.13 - 0.28 * (0.45 - z)) + 9 * np.clip(np.abs(z - 0.2) - 0.42, 0, None)
+    halves -= 0.09 * np.exp(-((cleft / 0.035) ** 2)) * (side > 0.4)
+    small = ball((0.16, -0.47, -0.58), (0.37, 0.24, 0.32)) - 0.022 * (1 + np.sin(y * 70))
+    stem = np.minimum(0.115 - np.hypot(x, z + 0.2 - 0.2 * (y + 0.5)), np.minimum(y + 0.92, -0.2 - y))
+    volume = gaussian_filter(np.maximum(np.maximum(halves, small), stem), 0.8)
+
+    used = np.flatnonzero((volume > 0).sum((1, 2)) > 25)
+    loops = []
+    for level in np.linspace(ys[used[-1]], ys[used[0]], LEVELS):
+        k = int(np.argmin(np.abs(ys - level)))
+        found = [Polygon(l).buffer(0) for l in contourpy.contour_generator(xs, zs, volume[k]).lines(0) if len(l) > 8]
+        polys = [p for f in found for p in getattr(f, 'geoms', [f])]
+        polys = sorted(polys, key=lambda p: -p.area)[:STRANDS]
+        rings = [np.insert(resample(p.exterior.coords, 0.6), 1, level, axis=1) for p in sorted(polys, key=lambda p: p.centroid.x)]
+        loops += [rings[s * len(rings) // STRANDS] for s in range(STRANDS)]
+    return np.array(loops), (0.6, 0.2, 0.6)
+
+
 CARINA = np.array([-0.001, 0.522, -0.086])  # where the windpipe splits
 WINDPIPE_TOP = np.array([-0.001, 0.655, -0.07])
 
@@ -369,6 +405,7 @@ def main():
         'protein-docking': save('protein-docking', docking(), 0.42, 2.5, 16, -0.3, across=True, on_surface=False),
         'heart-cells': save('heart-cells', cells(), 0.72, 2.1, 14, 0.0, on_surface=False),
         'outreach': save('outreach', messages(), 0.62, 2.45, 20, 0.0, across=True, on_surface=False, flat=True, rest=0),
+        'brain': {**save('brain', brain(), 0.5, 1.72, 10, -1.0), 'spots': [[0.5, 0.35, 0.85], [0.75, -0.3, 0.1], [0.68, 0.4, -0.62]]},
         'coaching-app': save('coaching-app', ripples(), 0.42, 2.25, 34, 0.0, across=True, on_surface=False, flat=True),
     }
     (ROOT / 'src/shapes.json').write_text(json.dumps({'levels': LEVELS, 'strands': STRANDS, 'points': POINTS, 'shapes': meta}, indent=2) + '\n')

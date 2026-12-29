@@ -9,6 +9,10 @@ const projects = await Promise.all(
   (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order).map(async (p) => ({ ...p, Body: (await render(p)).Content })),
 );
 
+// Colors from the drawings, shared out over the projects.
+const tones = ['violet', 'rose', 'amber', 'hot'];
+const tone = (i: number) => `--tone: var(--${tones[i % tones.length]})`;
+
 const description = "Medicine shouldn't have to wait for something to go wrong. Rishi Salvi uses machine learning to help catch disease earlier.";
 
 const contact = [
@@ -109,8 +113,8 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
 
         <nav class="projects" aria-label="Projects">
           <ul>
-            {projects.map((p) => (
-              <li>
+            {projects.map((p, i) => (
+              <li style={tone(i)}>
                 <a class="row" href={`#${p.id}`} data-shape={p.id} data-line={p.data.line}>
                   <span class="name">{p.data.title}</span><span class="open">Open</span>
                 </a>
@@ -137,8 +141,8 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
             </div>
           </div>
           <div class="articles">
-            {projects.map((p) => (
-              <article id={p.id}>
+            {projects.map((p, i) => (
+              <article id={p.id} style={tone(i)}>
                 <h3>{p.data.title}</h3>
                 <p class="meta">{p.data.place}, {p.data.dates}</p>
                 <p class="result">{p.data.result}</p>
@@ -214,7 +218,7 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
         <h2 class="title" id="experience-title">Experience</h2>
         <ol class="roles">
           {experience.map((e) => (
-            <li>
+            <li style={tone(projects.findIndex((p) => p.id === e.id))}>
               <span class="meta">{e.dates}</span>
               <div>
                 <h3>{e.role}</h3>
@@ -229,25 +233,33 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
 
       <section class="block about" id="about" aria-labelledby="about-title">
         <h2 class="title" id="about-title">About</h2>
+        <div class="mind">
         <p class="lead">
           I'm curious about what happens when machine learning meets medicine. Three ideas run through almost everything I work on.
         </p>
+        <div class="view">
+          <div class="stage"><img class="still" src="stills/brain.webp" alt="" loading="lazy" /></div>
+          <div class="controls">
+            <p>Pick an idea to light it up</p>
+            <button type="button" data-pause aria-pressed="false">Pause</button>
+          </div>
+        </div>
         <ul class="ideas">
-          <li>
+          <li style={tone(0)}>
             <h3>Catch it early</h3>
             <p>
               Problems are easier to act on when they are found sooner. That is why I work with signals people already collect, like{' '}
               <a href="#ecg">heartbeats</a>, <a href="#chest-x-rays">chest X-rays</a>, and <a href="#breast-imaging">mammograms</a>.
             </p>
           </li>
-          <li>
+          <li style={tone(1)}>
             <h3>Show the reasoning</h3>
             <p>
               A result is hard to trust if nobody can see where it came from. My rhythm model <a href="#papers">marks the parts of the signal it used</a>,
               and my pneumonia model points to a place on the X-ray.
             </p>
           </li>
-          <li>
+          <li style={tone(2)}>
             <h3>Reach more people</h3>
             <p>
               Good tools should not stop at the easiest cases. I have generated scans for <a href="#synthetic-x-rays">conditions with too little data</a>,
@@ -255,6 +267,7 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
             </p>
           </li>
         </ul>
+        </div>
         <div class="facts">
           <div>
             <h3>My path so far</h3>
@@ -411,6 +424,24 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
         working?.show(at);
       }, { rootMargin: '-60% 0px -40% 0px' });
       for (const a of document.querySelectorAll('article')) near.observe(a);
+
+      // About: each idea lights its own area of the brain.
+      const mind = document.querySelector<HTMLElement>('.mind')!;
+      new IntersectionObserver((entries, o) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        o.disconnect();
+        const { scene } = mount(mind.querySelector('.view')!, { first: 'brain' });
+        const ideas = mind.querySelectorAll('.ideas li');
+        const choose = async (i: number) => {
+          ideas.forEach((idea, n) => idea.classList.toggle('on', n === i));
+          (await scene)?.light(i);
+        };
+        choose(0);
+        ideas.forEach((idea, i) => {
+          idea.addEventListener('pointerenter', () => choose(i));
+          idea.addEventListener('focusin', () => choose(i));
+        });
+      }, { rootMargin: '500px' }).observe(mind);
 
       for (const radio of document.querySelectorAll<HTMLInputElement>('[name=part]'))
         radio.addEventListener('change', async () => (await working?.scene)?.light(Number(radio.value)));

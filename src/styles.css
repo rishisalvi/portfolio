@@ -68,7 +68,6 @@ article > p:not([class]), .facts p { margin-bottom: 0.9rem; text-wrap: pretty; }
 .parts label { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; cursor: pointer; }
 .parts input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--hot); }
 .parts input:focus-visible { outline-offset: 3px; }
-.parts span { color: var(--quiet); font-size: 0.9375rem; }
 details { border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
 summary { min-height: 3rem; display: flex; align-items: center; justify-content: space-between; font-weight: 600; cursor: pointer; list-style: none; }
 summary::-webkit-details-marker { display: none; }

@@ -153,9 +153,9 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
                 {p.id === 'breast-imaging' && (
                   <fieldset class="parts">
                     <legend>Show a part</legend>
-                    <label><input type="radio" name="part" value="0" checked /> Breast <span>0.90 Dice</span></label>
+                    <label><input type="radio" name="part" value="0" checked /> Breast</label>
                     <label><input type="radio" name="part" value="1" /> Glandular tissue</label>
-                    <label><input type="radio" name="part" value="2" /> Pectoralis muscle <span>0.83 Dice</span></label>
+                    <label><input type="radio" name="part" value="2" /> Pectoralis muscle</label>
                   </fieldset>
                 )}
                 {p.id === 'chest-x-rays' && (

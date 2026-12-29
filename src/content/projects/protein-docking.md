@@ -8,7 +8,7 @@ result: "Found a drug match that binds tighter than two common antibiotics, in s
 why: "Some E. coli carry proteins that let them survive antibiotics. Testing drugs against each protein in a lab takes years."
 slider: { label: "Move the drug into the protein", from: "Apart", to: "Bound" }
 links:
-  - { label: "View the poster", href: "/files/antibiotic-resistance-poster-2025.pdf" }
+  - { label: "View the poster", href: "files/antibiotic-resistance-poster-2025.pdf" }
 ---
 
 I started with 100,000 protein entries and narrowed them to five that drive resistance. Then 18 models ranked drugs against them in under 10 hours, and I docked the strongest matches in AutoDock Vina.

@@ -9,11 +9,13 @@ const projects = await Promise.all(
   (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order).map(async (p) => ({ ...p, Body: (await render(p)).Content })),
 );
 
+const description = "Medicine shouldn't have to wait for something to go wrong. Rishi Salvi uses machine learning to help catch disease earlier.";
+
 const contact = [
   ['Email', 'mailto:rishi.salvi@berkeley.edu'],
   ['LinkedIn', 'https://linkedin.com/in/rishi-salvi'],
   ['GitHub', 'https://github.com/rishisalvi'],
-  ['Resume', '/files/rishi-salvi-resume.pdf'],
+  ['Resume', 'files/rishi-salvi-resume.pdf'],
 ];
 
 const papers = [
@@ -35,12 +37,12 @@ const posters = [
   {
     title: 'Synthetic data versus augmented data for classifying X-rays and patient records',
     award: 'Synopsys Championship 2026, 1st Award. California Science and Engineering Fair qualifier.',
-    file: '/files/synthetic-data-poster-2026',
+    file: 'files/synthetic-data-poster-2026',
   },
   {
     title: 'Countering antibiotic resistance with protein analysis and virtual drug screening',
     award: 'Synopsys Championship 2025, Honorable Mention.',
-    file: '/files/antibiotic-resistance-poster-2025',
+    file: 'files/antibiotic-resistance-poster-2025',
   },
 ];
 
@@ -59,9 +61,11 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Rishi Salvi, Bioengineering and EECS at UC Berkeley</title>
-    <meta name="description" content="Disease leaves clues early. Rishi Salvi teaches computers to find them in scans, heartbeats and proteins." />
+    <meta name="description" content={description} />
+    <meta property="og:title" content="Rishi Salvi" />
+    <meta property="og:description" content={description} />
     <meta name="theme-color" content="#0B0D12" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />
     <noscript><style>.still { display: block !important; } .controls, .rate, .slide, .parts { display: none !important; }</style></noscript>
   </head>
@@ -78,10 +82,11 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
         </header>
 
         <h1>Rishi Salvi</h1>
-        <div class="stage"><img class="still" src="/stills/ecg.webp" alt="" loading="lazy" /></div>
+        <div class="stage"><img class="still" src="stills/ecg.webp" alt="" loading="lazy" /></div>
 
         <div class="intro">
-          <p>Disease leaves clues early. I teach computers to find them, so people can act sooner.</p>
+          <p>Medicine shouldn't have to wait for something to go wrong.</p>
+          <p>I use machine learning to help catch disease earlier, make decisions clearer and put good care within more people's reach.</p>
           <p class="meta">Bioengineering and EECS at UC Berkeley. Research at Stanford.</p>
         </div>
 
@@ -108,7 +113,7 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
         <h2 class="title" id="work-title">Work</h2>
         <div class="split">
           <div class="view">
-            <div class="stage"><img class="still" src="/stills/breast-imaging.webp" alt="" loading="lazy" /></div>
+            <div class="stage"><img class="still" src="stills/breast-imaging.webp" alt="" loading="lazy" /></div>
             <div class="controls">
               <p>Drag to turn, click for a pulse</p>
               <button type="button" data-pause aria-pressed="false">Pause</button>
@@ -257,7 +262,7 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
         return {
           scene,
           async show(name: ShapeName) {
-            still.src = `/stills/${name}.webp`;
+            still.src = `stills/${name}.webp`;
             (await scene)?.show(name).catch((e) => console.warn(e));
           },
         };

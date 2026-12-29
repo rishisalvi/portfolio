@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 const out = process.argv[2];
-const url = 'http://localhost:4377/';
+const url = 'http://localhost:4377/portfolio/';
 const shapes = Object.keys(JSON.parse(readFileSync(new URL('../src/shapes.json', import.meta.url))).shapes);
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu'] });
 const run = async (width, height, touch) => {

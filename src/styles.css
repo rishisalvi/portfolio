@@ -40,6 +40,7 @@ header { margin-bottom: 0.9rem; }
 .flat .still { display: block; }
 .flat .controls, .flat .slide, .flat .parts { display: none; }
 .intro > p:first-child { font-size: 1.5rem; font-weight: 600; line-height: 1.22; margin: 0.75rem 0; text-wrap: balance; }
+.intro .meta { margin-top: 0.75rem; }
 .projects { margin-top: 1.75rem; }
 .row { display: flex; align-items: center; gap: 0.75rem; min-height: 44px; text-decoration: none; color: var(--quiet); }
 .row.on, .row:hover { color: var(--bone); }

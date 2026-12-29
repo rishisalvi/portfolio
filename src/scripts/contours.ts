@@ -25,6 +25,8 @@ type Spec = {
   spots?: number[][];
   /** How strongly the lines take a tissue color, 0 to 1. */
   tint?: number;
+  /** Loops are strips that run along a ribbon and back, not level lines. */
+  strips?: boolean;
 };
 const specs = data.shapes as Record<ShapeName, Spec>;
 /** Glandular tissue, strand 1, is part of the breast, so choosing the breast lights both. */
@@ -36,17 +38,16 @@ const shared = /* glsl */ `
   uniform sampler2D uFrom, uTo, uSecond;
   uniform float uPart; // -1 for shapes without parts
   uniform float uMix, uState, uSettles, uHeart, uWave, uWaveOn, uAspect, uFib, uClock;
-  uniform vec3 uPointer; // screen position and strength
   uniform vec3 uPulse; // screen position and age in seconds
   uniform vec2 uBeat; // ventricles, atria
   uniform vec4 uSpot; // heat centre and radius, in the target shape
   uniform vec3 uStretch;
+  uniform float uRound, uTint, uStrips;
   out float vHeat;
   out float vY;
   out float vDepth;
   out float vX;
   out float vTouch;
-  vec3 at; // the point before projection, used for lighting
 
   // The heart's electrical wave: sinoatrial node, across the atria, a pause, then out from the septum.
   float activation(vec3 p) {
@@ -79,35 +80,50 @@ const shared = /* glsl */ `
     p.y += uHeart * ventricle * uBeat.x * 0.035;
     float spot = 1.0 - smoothstep(0.0, uSpot.w, length((heated - uSpot.xyz) * uStretch));
     spot *= mix(1.0 - uState, 1.0, uSettles);
-    vHeat = mix(spot, max(spot * 0.45, activation(b)), uWaveOn);
+    vHeat = mix(spot, activation(b), uWaveOn);
     if (uPart > -0.5) {
       float strand = float(loop % ${strands});
       bool lit = abs(strand - uPart) < 0.6; // halfway between two strands lights both
       vHeat = lit ? 0.3 + 0.55 * float(loop / ${strands}) / ${levels}.0 : 0.0;
     }
     vX = b.x;
-    at = p;
     vY = p.y;
     vec4 view = modelViewMatrix * vec4(p, 1.0);
     vDepth = view.z;
     vec4 clip = projectionMatrix * view;
 
-    // Lines part around the pointer, and a click sends a ring through them.
+    // A click sends a ring through the lines.
     vec2 scale = vec2(uAspect, 1.0);
-    vec2 away = (clip.xy / clip.w - uPointer.xy) * scale;
-    float near = uPointer.z * exp(-dot(away, away) / 0.05);
     float ring = (distance(clip.xy / clip.w * scale, uPulse.xy * scale) - uPulse.z * 1.7) / 0.13;
     float pulse = exp(-ring * ring - uPulse.z * 1.6);
-    clip.y += (away.y * near * 0.75 + pulse * 0.05) * clip.w;
-    vTouch = max(near * 0.8, pulse * 1.1);
+    clip.y += pulse * 0.05 * clip.w;
+    vTouch = pulse * 1.1;
     return clip;
+  }
+
+  // How brightly the surface is lit at a point, 0 to 1. Light comes from the upper left.
+  float lightAt(int loop, int pt) {
+    vec4 here = texelFetch(uTo, ivec2(pt, loop), 0);
+    vec3 along = texelFetch(uTo, ivec2((pt + 1) % ${points}, loop), 0).xyz - here.xyz;
+    vec3 sun = normalize(vec3(-0.55, 0.5, 0.67));
+    if (uStrips > 0.5) { // a ribbon is lit on both sides
+      vec3 across = texelFetch(uTo, ivec2(${points - 1} - pt, loop), 0).xyz - here.xyz;
+      vec3 face = normalize(mat3(modelViewMatrix) * cross(along, across) + 1e-7);
+      return 0.22 + 0.78 * pow(abs(dot(face, sun)), 0.8);
+    }
+    // Packed by slice.py: how open the surface is, and how far it faces up.
+    float open = floor(here.w / 256.0) / 127.0, up = mod(here.w, 256.0) / 127.5 - 1.0;
+    // Every loop runs the same way round, so its outward side is known.
+    vec3 outward = normalize(vec3(along.z, 0.0, -along.x) + 1e-7) * sqrt(max(0.0, 1.0 - up * up)) + vec3(0.0, up, 0.0);
+    float lit = max(dot(normalize(mat3(modelViewMatrix) * outward), sun), 0.0);
+    return mix(1.0, (0.42 + 0.58 * pow(lit, 0.7)) * mix(0.16, 1.0, open), uRound);
   }
 `;
 
 const lineVertex = /* glsl */ `
   ${shared}
   uniform vec2 uSize;
-  uniform float uWidth, uRound, uTint;
+  uniform float uWidth;
   uniform int uStep;
   out float vLight;
   flat out int vPoint;
@@ -117,20 +133,9 @@ const lineVertex = /* glsl */ `
     int pt = gl_InstanceID % ${points};
     vPoint = pt;
     vec4 far = place(loop, (pt + 1) % ${points});
-    vec3 farAt = at;
     vec4 near = place(loop, pt);
-    vec3 along = farAt - at;
     if (position.x > 0.5) place(loop, (pt + 1) % ${points});
-
-    // Every loop runs the same way round, so its outward side is known. Light comes from the upper left.
-    vec3 outward = normalize(mat3(modelViewMatrix) * vec3(along.z, 0.0, -along.x) + 1e-6);
-    float lit = max(dot(outward, normalize(vec3(-0.62, 0.25, 0.75))), 0.0);
-    vLight = mix(1.0, 0.42 + 0.58 * pow(lit, 0.7), uRound);
-    // Lines darken where they dip into a groove and brighten on a fold.
-    vec3 here = texelFetch(uTo, ivec2(pt, loop), 0).xyz;
-    vec3 sides = texelFetch(uTo, ivec2((pt + 4) % ${points}, loop), 0).xyz + texelFetch(uTo, ivec2((pt + ${points - 4}) % ${points}, loop), 0).xyz;
-    float dip = dot(normalize(vec3(along.z, 0.0, -along.x) + 1e-6), sides * 0.5 - here);
-    vLight *= 1.0 + uTint * (0.22 * smoothstep(0.0, 0.03, -dip) - 0.78 * smoothstep(0.0, 0.022, dip));
+    vLight = lightAt(loop, position.x > 0.5 ? (pt + 1) % ${points} : pt);
 
     vec2 dir = (far.xy / far.w - near.xy / near.w) * uSize;
     dir = length(dir) > 1e-4 ? normalize(dir) : vec2(1.0, 0.0);
@@ -138,6 +143,14 @@ const lineVertex = /* glsl */ `
     p.xy += vec2(-dir.y, dir.x) * position.y * uWidth * (0.7 + 0.45 * vLight) / uSize * p.w;
     gl_Position = p;
   }
+`;
+const ramp = /* glsl */ `vec3 ramp(float h) {
+    vec3 c = mix(vec3(0.50, 0.27, 0.80), vec3(0.900, 0.290, 0.400), smoothstep(0.0, 0.35, h));
+    c = mix(c, vec3(0.949, 0.561, 0.231), smoothstep(0.35, 0.65, h));
+    return mix(c, vec3(0.984, 0.906, 0.631), smoothstep(0.65, 0.95, h));
+  }
+  // Tissue runs from violet at the bottom to rose at the top.
+  vec3 tissueAt(float y) { return mix(vec3(0.60, 0.47, 1.0), vec3(1.0, 0.56, 0.66), smoothstep(-0.75, 0.7, y)); }
 `;
 const lineFragment = /* glsl */ `
   precision highp float;
@@ -152,17 +165,13 @@ const lineFragment = /* glsl */ `
   const vec3 bone = vec3(0.925, 0.910, 0.882);
   const vec3 dark = vec3(0.043, 0.051, 0.071);
   const vec3 shade = vec3(0.66, 0.50, 1.0);
-  vec3 ramp(float h) {
-    vec3 c = mix(vec3(0.50, 0.27, 0.80), vec3(0.900, 0.290, 0.400), smoothstep(0.0, 0.35, h));
-    c = mix(c, vec3(0.949, 0.561, 0.231), smoothstep(0.35, 0.65, h));
-    return mix(c, vec3(0.984, 0.906, 0.631), smoothstep(0.65, 0.95, h));
-  }
+  ${ramp}
   void main() {
     if (vY < uScan) discard;
     if (uDots > 0.5 && vX > uCut && vPoint % 2 == 1) discard;
     float far = smoothstep(0.1, 1.3, -vDepth - uDistance);
-    // Light side bone, shaded side violet. Tissue runs from violet at the bottom to rose at the top.
-    vec3 tissue = mix(vec3(0.60, 0.47, 1.0), vec3(1.0, 0.56, 0.66), smoothstep(-0.75, 0.7, vY));
+    // Light side bone, shaded side violet.
+    vec3 tissue = tissueAt(vY);
     vec3 lit = mix(mix(shade, bone, smoothstep(0.4, 0.85, vLight)), mix(tissue, bone, 0.3 * smoothstep(0.7, 1.0, vLight)), uTint);
     vec3 c = mix(dark, lit, vLight * (1.0 - far * 0.45) * (1.0 - uHeatOn * mix(0.28, 0.1, uTint)));
     float heat = uDots > 0.5 ? 0.75 * smoothstep(uCut - 0.05, uCut + 0.9, vX) : vHeat;
@@ -178,7 +187,12 @@ const lineFragment = /* glsl */ `
 // Dark fills inside each loop hide the lines behind it, which is what makes the stack read as solid.
 const fillVertex = /* glsl */ `
   ${shared}
-  void main() { gl_Position = place(gl_VertexID / ${points}, gl_VertexID % ${points}); }
+  out float vLight;
+  void main() {
+    int loop = gl_VertexID / ${points}, pt = gl_VertexID % ${points};
+    gl_Position = place(loop, pt);
+    vLight = lightAt(loop, pt);
+  }
 `;
 // Air drawn over the lungs: dashes that travel in along the airways, and back out the same way.
 const airVertex = /* glsl */ `
@@ -205,7 +219,7 @@ const airFragment = /* glsl */ `
     float dash = fract(vAlong * 2.2 - uState * 2.6 + vRandom);
     // The bright end leads in the direction the air is moving.
     float body = uFlow > 0.0 ? smoothstep(0.62, 0.95, dash) * step(dash, 0.96) : smoothstep(0.38, 0.05, dash) * step(0.04, dash);
-    float ends = smoothstep(0.0, 0.07, vAlong) * smoothstep(1.0, 0.86, vAlong);
+    float ends = smoothstep(0.1, 0.24, vAlong) * smoothstep(1.0, 0.86, vAlong);
     float alpha = body * ends * smoothstep(0.03, 0.45, abs(uFlow)) * uShow * (1.0 - vSide * vSide * 0.6);
     // Every path shares the windpipe, so show fewer of them there.
     if (vAlong < 0.42 && fract(vRandom * 7.0) > 0.4) discard;
@@ -221,11 +235,16 @@ const airFragment = /* glsl */ `
 `;
 const fillFragment = /* glsl */ `
   precision highp float;
-  uniform float uScan;
-  in float vY;
+  uniform float uScan, uTint, uHeatOn, uDistance;
+  in float vY, vLight, vHeat, vDepth;
+  ${ramp}
   void main() {
     if (vY < uScan) discard;
-    gl_FragColor = vec4(0.043, 0.051, 0.071, 1.0);
+    // Tissue is faintly colored between its lines, so it reads as solid.
+    vec3 c = mix(tissueAt(vY), ramp(vHeat), uHeatOn * smoothstep(0.02, 0.2, vHeat));
+    c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.68);
+    float far = smoothstep(0.1, 1.3, -vDepth - uDistance);
+    gl_FragColor = vec4(mix(vec3(0.043, 0.051, 0.071), c, 0.3 * uTint * vLight * vLight * (1.0 - 0.5 * far)), 1.0);
   }
 `;
 
@@ -243,13 +262,17 @@ async function read(file: string): Promise<Raw> {
   const response = await fetch(`shapes/${file}.bin?v=${data.version}`);
   if (!response.ok) throw new Error(`${file}: ${response.status}`);
   const raw = new Int16Array(await response.arrayBuffer());
-  const xyzw = new Float32Array(LOOPS * points * 4);
-  for (let i = 0; i < LOOPS * points; i++)
-    for (let k = 0; k < 3; k++) xyzw[i * 4 + k] = raw[i * 3 + k] / 16383;
+  // Position, then packed light values, which stay whole numbers.
+  const xyzw = Float32Array.from(raw, (v, i) => (i % 4 < 3 ? v / 16383 : v));
+  const strips = Object.values(specs).some((s) => s.strips && (s.file === file || s.second === file));
 
   const index: number[] = [];
   for (let loop = 0; loop < LOOPS; loop++) {
     const first = loop * points;
+    if (strips) {
+      for (let j = 0, k = points - 1; j < k - 1; j++, k--) index.push(first + j, first + j + 1, first + k, first + j + 1, first + k - 1, first + k);
+      continue;
+    }
     const loopPoints = Array.from({ length: points }, (_, j) => new Vector2(xyzw[(first + j) * 4], xyzw[(first + j) * 4 + 2]));
     for (const [a, b, c] of ShapeUtils.triangulateShape(loopPoints, [])) index.push(first + a, first + b, first + c);
   }
@@ -333,7 +356,7 @@ export async function start(stage: HTMLElement, { first, onBeat, onBreath, onSta
   const uniforms = {
     uFrom: { value: to.texture }, uTo: { value: to.texture }, uSecond: { value: second.texture },
     uMix: { value: 1 }, uState: { value: 0 }, uSettles: { value: 1 }, uAspect: { value: 1 }, uCut: { value: 0 }, uFib: { value: 0 }, uClock: { value: 0 }, uFlow: { value: 0 }, uTint: { value: specs[shown].tint ?? 0 }, uShow: { value: 0 }, uPart: { value: -1 },
-    uPointer: { value: new Vector3() }, uPulse: { value: new Vector3(0, 0, 9) }, uHeart: { value: shown === 'ecg' ? 1 : 0 },
+    uStrips: { value: 0 }, uPulse: { value: new Vector3(0, 0, 9) }, uHeart: { value: shown === 'ecg' ? 1 : 0 },
     uBeat: { value: new Vector2() }, uWave: { value: 0 }, uWaveOn: { value: 0 },
     uSpot: { value: new Vector4(0, 0, 0, 1) }, uStretch: { value: new Vector3(1, 1, 1) },
     uHeatOn: { value: 0 }, uScan: { value: 1.6 }, uDots: { value: 0 }, uRound: { value: 1 },
@@ -366,12 +389,13 @@ export async function start(stage: HTMLElement, { first, onBeat, onBreath, onSta
   const lean = new Vector2(), leanGoal = new Vector2();
   const spotGoal = new Vector3();
   const chosen = new Map<ShapeName, number>(); // the part or area lit in each shape
-  let touch = 0, held = false, goal = 0, breath = 0, breaths = 12, inward: boolean | undefined; // held: someone chose a state, and goal is that state
+  let held = false, goal = 0, breath = 0, breaths = 12, inward: boolean | undefined; // held: someone chose a state, and goal is that state
   let sway = 0, beat = 0, count = 0, clock = 0, rhythm: Rhythm = 'normal', cycle = nextCycle(rhythm, 0), lastCycle = cycle, sinceMorph = MORPH, intro = first ? 9 : 0;
   let paused = false, visible = true, dragging = false;
 
   function light(name: ShapeName) {
-    const { heat, radius, stretch, parts, spots } = specs[name];
+    const { heat, radius, stretch, parts, spots, strips } = specs[name];
+    uniforms.uStrips.value = strips ? 1 : 0;
     const part = chosen.get(name) ?? parts ?? 0;
     const [x, y, z] = spots?.[part] ?? heat;
     uniforms.uSpot.value.set(x, y, z, radius);
@@ -489,7 +513,6 @@ export async function start(stage: HTMLElement, { first, onBeat, onBreath, onSta
     air.visible = uniforms.uShow.value > 0;
     uniforms.uCut.value = 1.2 - 2.4 * uniforms.uState.value;
     uniforms.uPulse.value.z += dt;
-    uniforms.uPointer.value.z += (touch - uniforms.uPointer.value.z) * (1 - Math.exp(-dt * 9));
     uniforms.uWaveOn.value = shown === 'ecg' ? 1 : 0;
     if (!paused && intro > 1.7) {
       beat += dt;
@@ -553,19 +576,14 @@ export async function start(stage: HTMLElement, { first, onBeat, onBreath, onSta
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button) return;
     dragging = true;
-    travelled = touch = 0;
+    travelled = 0;
     spin.set(0, 0);
     grip.set(e.clientX, e.clientY);
     lastAt = e.timeStamp;
     canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove', (e) => {
-    if (!dragging) {
-      touch = 1;
-      const [px, py] = place(e);
-      uniforms.uPointer.value.setX(px).setY(py);
-      return;
-    }
+    if (!dragging) return;
     const by = new Vector2(e.clientX - grip.x, e.clientY - grip.y);
     travelled += by.length();
     by.multiplyScalar(0.009);
@@ -580,7 +598,6 @@ export async function start(stage: HTMLElement, { first, onBeat, onBreath, onSta
     if (travelled < 6) pulse(...place(e));
   });
   canvas.addEventListener('pointercancel', () => (dragging = false));
-  canvas.addEventListener('pointerleave', () => (touch = 0));
   addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse' || !visible) return;
     const [px, py] = place(e);

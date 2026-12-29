@@ -15,7 +15,7 @@ from scipy.interpolate import PchipInterpolator
 from scipy.ndimage import distance_transform_edt, gaussian_filter, grey_closing, map_coordinates
 from scipy.spatial import cKDTree
 from shapely import MultiLineString, contains_xy, line_merge, prepare, set_precision, unary_union
-from shapely.geometry import Polygon
+from shapely.geometry import LineString, Polygon
 
 ROOT = Path(__file__).parent.parent
 OUT = ROOT / 'public/shapes'
@@ -52,6 +52,33 @@ def close(seg):
 CELL = 0.0008  # metres
 
 
+def shaded(loop, up=0.0, open_=1.0):
+    """Adds what the light needs to each point: how far the surface faces up (-1 to 1), and how open it is (0 deep in a groove, 1 clear)."""
+    up, open_ = np.clip(np.broadcast_to(up, POINTS), -1, 1), np.clip(np.broadcast_to(open_, POINTS), 0, 1)
+    packed = np.round(open_ * 127) * 256 + np.round((up * 0.5 + 0.5) * 255)
+    return np.c_[loop, packed]
+
+
+def surface(inside, reach):
+    """Reads the light values off a solid, given as a grid ordered y, z, x. `reach` is the size of groove to darken, in cells."""
+    soft, wide = gaussian_filter(inside, 2.0), gaussian_filter(inside, reach)
+    rise = [np.gradient(soft, axis=k) for k in range(3)]
+
+    def light(cells):  # cells: grid positions, 3 x points
+        g = np.array([map_coordinates(d, cells, order=1, mode='nearest') for d in rise])
+        crowded = map_coordinates(wide, cells, order=1, mode='nearest')
+        return -g[0] / (np.linalg.norm(g, axis=0) + 1e-6), 1 - (crowded - 0.47) / 0.2
+    return light
+
+
+def rounded(loops):
+    """Light values for one small convex body made of level rings, from how its width changes."""
+    y = np.array([l[0, 1] for l in loops])
+    width = np.array([np.sqrt(((l - l.mean(0)) ** 2).sum(1)).mean() for l in loops])
+    slope = -np.gradient(width, y)
+    return [shaded(l, s / np.hypot(1, s)) for l, s in zip(loops, slope)]
+
+
 def fill_level(meshes, xs, zs, inflate, y):
     """Which cells of the grid are inside the parts at height y."""
     shapes = []
@@ -86,6 +113,7 @@ def solid(meshes, details=(), carve=None):
     if carve:
         volume = carve(volume, xs, ys, zs)
     used = np.flatnonzero((volume > 0.5).sum((1, 2)) > 25)
+    light = surface((volume > 0.5).astype('f4'), 6)
     levels = []
     for y in np.linspace(ys[used[-1]], ys[used[0]], LEVELS):
         i = np.interp(y, ys, np.arange(len(ys)))
@@ -94,7 +122,8 @@ def solid(meshes, details=(), carve=None):
         whole = unary_union([Polygon(l).buffer(0) for l in gen.lines(0.5) if len(l) > 3])
         polys = sorted(getattr(whole, 'geoms', [whole]), key=lambda p: -p.area)
         polys = [p for p in polys if p.area > 1.5e-5][:STRANDS] or polys[:1]
-        levels.append([np.insert(resample(p.exterior.coords, 0.7), 1, y, axis=1) for p in sorted(polys, key=lambda p: p.centroid.x)])
+        loops = [np.insert(resample(p.exterior.coords, 0.7), 1, y, axis=1) for p in sorted(polys, key=lambda p: p.centroid.x)]
+        levels.append([shaded(l, *light([np.full(POINTS, i), (l[:, 2] - zs[0]) / CELL, (l[:, 0] - xs[0]) / CELL])) for l in loops])
     return np.array([l[s * len(l) // STRANDS] for l in levels for s in range(STRANDS)])
 
 
@@ -120,29 +149,46 @@ def resample(ring, smooth=1.2, inner=1):
 def mammogram():
     """The two standard views of a mammogram, back to back: MLO (from the side, at an angle) in front and CC (from above) behind.
 
-    Each strand is one part: breast, glandular tissue, chest muscle, film edge.
+    Each strand is one part: breast, glandular tissue, chest muscle, film edge with its label.
     """
     wall = -0.72
     film = Polygon([(wall, -1), (0.72, -1), (0.72, 1), (wall, 1)])
-    gx, gy = np.meshgrid(np.linspace(wall, 0.72, 300), np.linspace(-1, 1, 400))
+    gx, gy = np.meshgrid(np.linspace(wall, 0.72, 420), np.linspace(-1, 1, 580))
+    strokes = {'L': [[(0, 1), (0, 0), (0.6, 0)]], 'M': [[(0, 0), (0, 1), (0.4, 0.4), (0.8, 1), (0.8, 0)]],
+               'O': [[(0.35 + 0.35 * np.cos(v), 0.5 + 0.5 * np.sin(v)) for v in np.linspace(0, 2 * np.pi, 30)]],
+               'C': [[(0.4 + 0.4 * np.cos(v), 0.5 + 0.5 * np.sin(v)) for v in np.linspace(0.8, 2 * np.pi - 0.8, 26)]]}
 
-    def outlines(shape):
-        return [ring for p in getattr(shape, 'geoms', [shape]) if p.area > 0.002 for ring in (p.exterior, *p.interiors)]
+    def outlines(shape, least=0.0015):
+        return [ring for p in getattr(shape, 'geoms', [shape]) if p.area > least for ring in (p.exterior, *p.interiors)]
 
-    def view(breast, muscle, lumps):
-        field = np.zeros_like(gx)
-        for cx, cy, sx, sy, h in lumps:
-            field += h * np.exp(-((gx - cx) / sx) ** 2 - ((gy - cy) / sy) ** 2)
-        field += 0.08 * np.sin(gx * 23 + gy * 9) * np.sin(gy * 19 - gx * 7) * np.clip(field, 0, 1)
+    def label(word, left, foot, size=0.075):
+        found = []
+        for letter in word:
+            for line in strokes[letter]:
+                found += outlines(LineString([(left + size * u, foot + size * v) for u, v in line]).buffer(0.009), 0)
+            left += size * (max(u for line in strokes[letter] for u, _ in line) + 0.42)
+        return found
+
+    def view(breast, muscle, fibres, nipple, spread_, word):
+        """Glandular tissue fans back from the nipple in lobes, the way milk ducts do."""
+        far = np.hypot(gx - nipple[0], gy - nipple[1])
+        way = np.arctan2(gy - nipple[1] - spread_[2] * far, nipple[0] - gx)
+        lobes = 0.5 + 0.5 * np.cos(way * 12 + 0.9 * np.sin(far * 6) + 0.6)
+        grain = 0.5 + 0.5 * np.sin(far * 21 + 3 * np.sin(way * 5)) * np.sin(way * 13 + far * 6)
+        reach = np.exp(-((far - 0.46) / 0.36) ** 6) * np.exp(-(way / spread_[0]) ** 4)
+        fused = np.clip((far - 0.3) / 0.4, 0, 0.6)  # lobes are separate near the nipple and merge further back
+        field = gaussian_filter(reach * (0.12 + 0.75 * (lobes * (1 - fused) + fused) + 0.22 * grain), 4)
         gen = contourpy.contour_generator(gx, gy, field)
         above = lambda h: unary_union([Polygon(l).buffer(0) for l in gen.lines(h) if len(l) > 12])
-        gland = above(0.32).intersection(breast.difference(muscle.buffer(0.03)))
-        fat = breast.difference(unary_union([muscle, gland]))
+        soft = breast.difference(muscle.buffer(0.022)).buffer(-0.02).buffer(0.02)
+        gland = above(0.3).intersection(soft.buffer(-0.06))
+        # Fat: lines that follow the skin, stopping where the gland begins. The first two sit close together, as skin does.
+        insets = [0, 0.014, *np.arange(0.05, 0.5, 0.034)]
         parts = [
-            [o for d in np.arange(0, 0.4, 0.021) for o in outlines(fat.buffer(-d))],
-            [o for h in np.linspace(0.32, field.max() * 0.96, 24) for o in outlines(above(h).intersection(gland))],
-            [o for d in np.arange(0, 0.3, 0.015) for o in outlines(muscle.buffer(-d))],
-            [film.exterior],
+            [o for d in insets for o in outlines(soft.buffer(-d - 0.03).buffer(0.03).difference(gland.buffer(0.012)) if d else breast)],
+            [o for h in np.linspace(0.3, field.max() * 0.97, 11) for o in outlines(above(h).intersection(gland), 0.0008)],
+            fibres,
+            [film.buffer(-0.03).buffer(0.03).exterior, *label(word, 0.66 - 0.0863 * len(word), 0.86)],
         ]
         print('mammogram loops', [len(p) for p in parts])
         assert max(map(len, parts)) <= LEVELS
@@ -150,22 +196,33 @@ def mammogram():
         flat = np.array([p[i * len(p) // LEVELS] for i in range(LEVELS) for p in parts])
         return np.stack([flat[..., 0], flat[..., 1], np.zeros(flat.shape[:2])], axis=2)
 
+    def fan(edge, count):
+        """Muscle fibres: narrow strips between the chest wall and the muscle's edge."""
+        steps = np.linspace(0, 1, count + 1)
+        across = lambda k: np.c_[wall + (edge[:, 0] - wall) * k, edge[:, 1]]
+        return [Polygon([*across(u + 0.006), *across(v - 0.006)[::-1]]).buffer(0).exterior for u, v in zip(steps, steps[1:])]
+
     y = np.linspace(-0.86, 0.92, 200)
     t = np.clip((y + 0.14) / 0.74, -1, 1)
     curve = 1.12 * np.clip(1 - np.abs(t) ** 2.3, 0, 1) ** 0.62
     curve = np.maximum(curve, np.interp(y, [-0.1, 0.92], [0.95, 0.5]) * (y > -0.1))
     breast = Polygon([(wall, y[0]), *zip(wall + curve, y), (wall, y[-1])]).buffer(0.12).buffer(-0.24).buffer(0.12).intersection(film)
-    bend = np.linspace(0, 1, 40)
-    muscle = Polygon([(wall, 0.92), *zip(wall + 0.5 * (1 - bend) ** 0.8, 0.92 - 1.12 * bend)]).intersection(breast)
-    mlo = view(breast, muscle, ((-0.2, -0.12, 0.24, 0.2, 1), (0.02, -0.02, 0.17, 0.11, 0.6), (-0.02, -0.28, 0.17, 0.1, 0.55),
-                                (-0.36, 0.1, 0.13, 0.16, 0.45), (-0.38, -0.36, 0.14, 0.12, 0.5), (-0.1, 0.16, 0.12, 0.1, 0.4)))
+    tip = max(breast.exterior.coords, key=lambda p: p[0])
+    bud = lambda p: LineString([(p[0] - 0.03, p[1]), (p[0] + 0.022, p[1])]).buffer(0.034)
+    whole = unary_union([breast, bud(tip)]).buffer(0.02).buffer(-0.04).buffer(0.02)
+    bend = np.linspace(0, 1, 60)
+    edge = np.c_[wall + 0.02 + 0.5 * (1 - bend) ** 0.8, 0.9 - 1.12 * bend]
+    muscle = Polygon([(wall, 0.92), *edge, (wall, edge[-1, 1])]).buffer(0)
+    mlo = view(whole, muscle, fan(edge, 14), tip, (0.85, 0, 0.12), 'LMLO')
 
     # From above the breast is an even half circle, and only a sliver of muscle shows at the chest wall.
     a = np.linspace(-np.pi / 2, np.pi / 2, 160)
     breast = Polygon([(wall + 1.08 * np.cos(v) ** 0.85, 0.84 * np.sin(v)) for v in a]).buffer(0)
-    muscle = Polygon([(wall, 0.42), *[(wall + 0.13 * np.cos(v), 0.42 * np.sin(v)) for v in a[::-1]], (wall, -0.42)]).buffer(0)
-    cc = view(breast, muscle, ((-0.16, 0.06, 0.24, 0.26, 1), (0.06, 0.16, 0.15, 0.12, 0.6), (0.07, -0.06, 0.16, 0.11, 0.6),
-                               (-0.3, 0.32, 0.17, 0.13, 0.55), (-0.32, -0.24, 0.17, 0.14, 0.5)))
+    tip = (wall + 1.08, 0.0)
+    whole = unary_union([breast, bud(tip)]).buffer(0.02).buffer(-0.04).buffer(0.02)
+    edge = np.array([(wall + 0.004 + 0.13 * np.cos(v), 0.42 * np.sin(v)) for v in a])
+    muscle = Polygon([(wall, -0.42), *edge, (wall, 0.42)]).buffer(0)
+    cc = view(whole, muscle, fan(edge, 5), tip, (0.95, 0, 0), 'LCC')
     cc[..., 0] *= -1  # it is seen from behind
     return mlo, (0, 0, 0), cc
 
@@ -185,49 +242,80 @@ def ring(x, y, z, rx, rz=None):
 
 
 def docking():
-    """A folded protein with a pocket in its surface. A drug starts outside the pocket, then slides in."""
-    rng = np.random.default_rng(3)
-    xs, zs = np.linspace(-1.1, 1.3, 300), np.linspace(-0.9, 1.6, 300)
-    x, z = np.meshgrid(xs, zs)
-    balls = []
-    for p in rng.uniform(-1, 1, (60000, 3)) * [0.84, 0.74, 0.66]:  # atoms packed into a rounded, uneven body
-        reach = np.linalg.norm(p / [0.84, 0.74, 0.66]) + 0.13 * np.sin(p[0] * 6 + 1) * np.sin(p[1] * 6) + 0.1 * np.sin(p[2] * 7 + p[0] * 4)
-        if reach < 0.92 and all(np.linalg.norm(p - q) > 0.165 for q in balls):
-            balls.append(p)
-    balls = np.array(balls)
-    pocket = np.array([0.1, 0.04, 0.6])
+    """A protein drawn the way biologists draw them: spiral ribbons, flat arrows, and thin links. A drug slides into the gap in front.
+
+    Every loop here runs along a ribbon and comes back beside itself, so it is a strip, not a level line."""
+    s = np.linspace(0, 1, POINTS // 2)[:, None]
+    unit = lambda v: v / np.linalg.norm(v, axis=-1, keepdims=True)
+
+    def strips(centre, across, count):
+        """Cuts a ribbon into side by side strips. `across` reaches from its middle to its edge."""
+        edges = [centre + across * k for k in np.linspace(-1, 1, count + 1)]
+        return [np.concatenate([p, q[::-1]]) for p, q in zip(edges, edges[1:])]
+
+    def spiral(a, b):
+        a, b = np.array(a), np.array(b)
+        axis = unit(b - a)
+        side = unit(np.cross(axis, [0.3, 0.2, 1]))
+        turn = 2 * np.pi * np.linalg.norm(b - a) / 0.27 * s
+        line = a + (b - a) * s + 0.15 * (np.cos(turn) * side + np.sin(turn) * np.cross(axis, side))
+        return line, strips(line, np.minimum(1, 9 * np.minimum(s, 1 - s) + 0.25) * axis * 0.085, 16)
+
+    def arrow(a, b, lean):
+        a, b = np.array(a), np.array(b)
+        line = a + (b - a) * s + np.array([0, 0, 0.09]) * np.sin(np.pi * s)
+        twist = lean + 0.7 * (s - 0.5)
+        width = np.where(s < 0.74, 0.085, 0.165 * (1 - s) / 0.26 + 0.004)
+        return line, strips(line, width * np.concatenate([np.cos(twist), 0 * s, np.sin(twist)], axis=1), 16)
+
+    def link(p, q):  # leaves one part and enters the next smoothly
+        (a, da), (b, db) = (p[-1], unit(p[-1] - p[-4])), (q[0], unit(q[3] - q[0]))
+        pull = 0.9 * np.linalg.norm(b - a) + 0.15
+        line = (2 * s ** 3 - 3 * s ** 2 + 1) * a + (s ** 3 - 2 * s ** 2 + s) * da * pull + (3 * s ** 2 - 2 * s ** 3) * b + (s ** 3 - s ** 2) * db * pull
+        along = unit(np.gradient(line, axis=0))
+        side = unit(np.cross(along, [0.31, 0.2, 0.93]))
+        ring_ = [line + 0.026 * (np.cos(t) * side + np.sin(t) * np.cross(along, side)) for t in np.arange(7) * np.pi / 3]
+        return [np.concatenate([u, v[::-1]]) for u, v in zip(ring_, ring_[1:])]
+
+    parts = [spiral((0.5, -0.78, 0.1), (-0.45, -0.9, 0.3)), arrow((-0.45, -0.5, -0.15), (-0.5, 0.52, -0.1), 0.5),
+             spiral((-0.72, 0.6, 0.15), (-0.86, -0.5, 0.4)), arrow((-0.17, -0.55, -0.22), (-0.16, 0.55, -0.18), 0.25),
+             spiral((-0.42, 0.78, 0.02), (0.5, 0.9, 0.2)), arrow((0.47, 0.5, -0.1), (0.43, -0.52, -0.15), -0.3),
+             spiral((0.74, -0.58, 0.35), (0.88, 0.52, 0.12)), spiral((0.35, 0.6, -0.72), (-0.1, -0.6, -0.7)),
+             arrow((0.14, -0.55, -0.22), (0.13, 0.55, -0.2), 0.0)]
+    protein = [l for _, found in parts for l in found]
+    for (p, _), (q, _) in zip(parts, parts[1:]):
+        protein += link(p, q)
+
     # A ring of six atoms with a short tail, like many real drugs.
-    drug = [pocket + [0.1 * np.cos(a) - 0.09, 0.1 * np.sin(a), 0.02 * np.sin(2 * a)] for a in np.arange(6) * np.pi / 3]
-    drug += [pocket + p for p in ([0.11, 0.01, 0.02], [0.19, -0.06, 0.03], [0.28, -0.02, 0.05], [-0.14, 0.19, 0])]
-    apart = np.array([0.34, 0.1, 0.72])
-
-    def largest(field, count):
-        lines = [l for l in contourpy.contour_generator(xs, zs, field).lines(0) if len(l) > 8]
-        lines = sorted(lines, key=lambda l: -Polygon(l).area)[:count]
-        return [resample(l, 0.6) for l in lines if Polygon(l).area > 0.004]
-
-    before, after = [], []
-    for y in np.linspace(0.8, -0.8, LEVELS):
-        bumps = sum(np.exp(-((x - p[0]) ** 2 + (y - p[1]) ** 2 + (z - p[2]) ** 2) / 0.105 ** 2) for p in balls if abs(y - p[1]) < 0.26) - 0.5
-        hole = np.sqrt(((x - pocket[0]) / 0.38) ** 2 + ((y - pocket[1]) / 0.27) ** 2 + ((z - pocket[2]) / 0.32) ** 2) - 1
-        ligand = sum(np.exp(-((x - p[0]) ** 2 + (y - p[1]) ** 2 + (z - p[2]) ** 2) / 0.06 ** 2) for p in drug) - 0.5
-        found = [(l, 1) for l in largest(ligand, 1)]
-        found = [(l, 0) for l in largest(np.minimum(bumps, hole), STRANDS - len(found))] + found
-        if not found:
-            continue
-        for i in range(STRANDS):
-            loop, moves = found[i * len(found) // STRANDS]
-            loop = np.insert(loop, 1, y, axis=1)
-            before.append(loop + apart * moves)
-            after.append(loop)
-    return spread(before), pocket, spread(after)
+    pocket = np.array([-0.02, 0.02, 0.42])
+    atoms = [[0.17 * np.cos(k) - 0.12, 0.17 * np.sin(k), 0.03 * np.sin(2 * k)] for k in np.arange(6) * np.pi / 3]
+    atoms += [[0.21, 0.07, 0.03], [0.33, -0.03, 0.0], [0.46, 0.06, 0.04], [-0.3, 0.29, 0.02]]
+    atoms = pocket + np.array(atoms)
+    drug = []
+    for k, c in enumerate(atoms):
+        size = 0.074 if k in (3, 8, 9) else 0.062
+        drug += [ring(c[0], c[1] + size * h, c[2], size * np.sqrt(1 - h * h)) for h in np.cos((np.arange(14) + 0.5) * np.pi / 14)]
+    for i, j in [(k, (k + 1) % 6) for k in range(6)] + [(0, 6), (6, 7), (7, 8), (2, 9)]:
+        side = unit(np.cross(atoms[j] - atoms[i], [0, 0, 1]))
+        line = atoms[i] + (atoms[j] - atoms[i]) * s
+        drug += strips(line, side * 0.02, 3)
+    apart = np.array([0.5, 0.12, 0.85])
+    loops = [(l, 0) for l in protein] + [(l, 1) for l in drug]
+    n = LEVELS * STRANDS
+    assert len(loops) <= n
+    picked = [loops[i * len(loops) // n] for i in range(n)]
+    # Small screens draw every other level. Give those levels every other strip, so no part goes missing.
+    slots = sorted(range(n), key=lambda i: i // STRANDS % 2)
+    order = dict(zip(slots, picked[::2] + picked[1::2]))
+    before = np.array([order[i][0] + apart * order[i][1] for i in range(n)])
+    return before, pocket, np.array([order[i][0] for i in range(n)])
 
 
 def tissue():
     """A piece of heart tissue, then the same cells taken apart by type. Strands: muscle, vessel lining, connective tissue, immune cells."""
     def muscle():  # a brick-like cell, banded like real heart muscle
-        for h in np.linspace(-1, 1, 25):
-            s = 0.23 * (1 - 0.4 * abs(h) ** 9) * (1 + 0.03 * np.cos(h * 25))
+        for h in np.sin(np.linspace(-1, 1, 25) * np.pi / 2.15) / np.sin(np.pi / 2.15):
+            s = 0.24 * (1 - 0.55 * abs(h) ** 7) * (1 + 0.025 * np.cos(h * 25))
             box = Polygon([(-s, -s * 0.85), (s, -s * 0.85), (s, s * 0.85), (-s, s * 0.85)]).buffer(-s * 0.45).buffer(s * 0.45)
             yield np.insert(resample(box.exterior.coords), 1, h * 0.52, axis=1)
 
@@ -235,10 +323,10 @@ def tissue():
         for h in np.linspace(-1, 1, 50):
             yield ring(0.05 * np.sin(h * 2.4), h * 0.8, 0.04 * np.cos(h * 2), 0.2 + 0.014 * np.cos(h * 15))
 
-    def connective(turn):  # a long thin cell with a twist, thickest in the middle
+    def connective(turn):  # a long, thin, bent cell, widest around its nucleus and tapering to fine ends
         for h in np.linspace(-1, 1, 25):
-            edge = (0.025 + 0.17 * (1 - abs(h)) ** 1.3) * (1 + 0.45 * np.cos(3 * (ANGLES - turn - h * 0.8)))
-            yield np.c_[edge * np.cos(ANGLES), np.full(POINTS, h * 0.46), edge * np.sin(ANGLES)]
+            wide = 0.03 + 0.13 * np.exp(-((h / 0.45) ** 2))
+            yield ring(0.05 * np.sin(h * 2.6 + turn), h * 0.44, 0.04 * np.cos(h * 2 + turn), wide, wide * 0.75)
 
     def immune(size):
         for h in np.cos((np.arange(10) + 0.5) * np.pi / 10):
@@ -255,9 +343,9 @@ def tissue():
         (0.13, (0.02, 0.35, -0.72), (0.42, -0.72, -0.2)), (0.14, (0.0, 0.98, 0.0), (0.76, -0.74, -0.2)))]
     states = [[], []]
     for kind in (muscles, vessels, fibres, balls):
-        made = [(list(cell), *places) for cell, *places in kind]
+        made = [(rounded(list(cell)), *places) for cell, *places in kind]
         for state, k in zip(states, (1, 2)):
-            state.append([loop + cell[k] for cell in made for loop in cell[0]])
+            state.append([loop + [*cell[k], 0] for cell in made for loop in cell[0]])
     a, b = (np.array([part[i * len(part) // LEVELS] for i in range(LEVELS) for part in state]) for state in states)
     return a, (0, 0, 0), b
 
@@ -369,12 +457,12 @@ def brain():
     out = np.stack([y - 0.05, z, side - 0.25])
     out /= np.sqrt((out[0] / 0.55) ** 2 + (out[1] / 0.95) ** 2 + (out[2] / 0.4) ** 2) + 1e-6
     where = [(out[0] + 0.05 - ys[0]) / 0.011, (out[1] - zs[0]) / 0.011, (np.sign(x) * (out[2] + 0.25) - xs[0]) / 0.011]
-    folds = np.clip((0.15 - map_coordinates(maze, where, order=1, mode='nearest')) / 0.9, 0, 1) ** 1.3
+    folds = np.clip((0.15 - map_coordinates(maze, where, order=1, mode='nearest')) / 0.9, 0, 1)
     folds *= np.clip((0.74 - y) / 0.3, 0.25, 1)  # shallower on top, where level lines would turn them into steps
     halves = np.maximum(ball((0.3, 0.12, 0), (0.4, 0.58, 0.98)), ball((0.3, 0.0, -0.5), (0.34, 0.42, 0.52)))
     halves = np.minimum(halves, y + 0.3 + 0.12 * z)
     temple = ball((0.44, -0.3, 0.12), (0.24, 0.23, 0.56))
-    halves = np.minimum(np.maximum(halves, temple), 0.5 * (side - 0.018)) - 0.075 * folds
+    halves = np.minimum(np.maximum(halves, temple), 0.5 * (side - 0.018)) - 0.062 * folds
     cleft = np.abs(y + 0.13 - 0.28 * (0.45 - z)) + 9 * np.clip(np.abs(z - 0.2) - 0.42, 0, None)
     halves -= 0.09 * np.exp(-((cleft / 0.035) ** 2)) * (side > 0.4)
     small = ball((0.16, -0.47, -0.58), (0.37, 0.24, 0.32)) - 0.022 * (1 + np.sin(y * 90))
@@ -382,6 +470,7 @@ def brain():
     volume = gaussian_filter(np.maximum(np.maximum(halves, small), stem), 0.8)
 
     used = np.flatnonzero((volume > 0).sum((1, 2)) > 25)
+    light = surface((volume > 0).astype('f4'), 5)
     loops = []
     for level in np.linspace(ys[used[-1]], ys[used[0]], LEVELS):
         k = int(np.argmin(np.abs(ys - level)))
@@ -390,6 +479,7 @@ def brain():
         polys = sorted(polys, key=lambda p: -p.area)
         polys = [p for p in polys if p.area > 0.012][:STRANDS] or polys[:1]
         rings = [np.insert(resample(p.exterior.coords, 0.7, 0.3), 1, level, axis=1) for p in sorted(polys, key=lambda p: p.centroid.x)]
+        rings = [shaded(l, *light([np.full(POINTS, k), (l[:, 2] - zs[0]) / 0.011, (l[:, 0] - xs[0]) / 0.011])) for l in rings]
         loops += [rings[s * len(rings) // STRANDS] for s in range(STRANDS)]
     return np.array(loops), (0.6, 0.2, 0.6)
 
@@ -476,15 +566,16 @@ def save(name, shape, radius, size, tilt, yaw=0.0, across=False, on_surface=True
     A shape is (loops, heat centre) or (loops, heat centre, the same loops in a second state). `rest` is the state it settles in.
     """
     pts, heat, *second = shape
-    states = [pts, *second]
+    states = [p if p.shape[-1] == 4 else np.array([shaded(l) for l in p]) for p in (pts, *second)]
+    assert all(p.shape == (LEVELS * STRANDS, POINTS, 4) for p in states)
+    light, states = [p[..., 3:] for p in states], [p[..., :3] for p in states]
     both = np.concatenate(states)
-    assert all(p.shape == (LEVELS * STRANDS, POINTS, 3) for p in states)
     low, high = both.min((0, 1)), both.max((0, 1))
     mid, scale = (low + high) / 2, size / (high - low)[0 if across else 1]
     states = [(p - mid) * scale for p in states]
     assert np.abs(states).max() < 2
-    for p, suffix in zip(states, ('', '-2')):
-        (OUT / f'{name}{suffix}.bin').write_bytes((p * 16383).astype('<i2').tobytes())
+    for p, lit, suffix in zip(states, light, ('', '-2')):
+        (OUT / f'{name}{suffix}.bin').write_bytes(np.concatenate([p * 16383, lit], axis=-1).astype('<i2').tobytes())
     heat = (np.array(heat) - mid) * scale
     if on_surface:
         points = states[-1].reshape(-1, 3)
@@ -522,6 +613,8 @@ def main():
     middle = np.array([-0.005, 0.48, -0.08])
 
     def inhale(p):
+        if p.shape[-1] == 4:
+            return np.concatenate([inhale(p[..., :3]), p[..., 3:]], axis=-1)
         full = (p - middle) * [1.13, 1.0, 1.24] + middle
         full[..., 1] -= 0.2 * np.clip(0.59 - p[..., 1], 0, None)  # the diaphragm drops
         # The windpipe stays put, and the lungs move more the further out they are.
@@ -532,7 +625,7 @@ def main():
     chest = save('chest-x-rays', (empty, (0.085, 0.43, 0), full), 0.55, 2.05, 8, -0.1)
     air = airways()
     # The same centring as the lungs, so the air stays inside them. Air moves with the lung only below the windpipe.
-    both = np.concatenate([empty, full])
+    both = np.concatenate([empty, full])[..., :3]
     low, high = both.min((0, 1)), both.max((0, 1))
     scale = 2.05 / (high - low)[1]
     moved = air + inhale(air) - air
@@ -543,12 +636,12 @@ def main():
     single = {k: v for k, v in chest.items() if k not in ('second', 'rest')}
     chest |= {'breathes': True, 'tint': 0.6}
     meta = {
-        'ecg': {**save('ecg', (solid(heart, coronaries), node), 0.4, 2.15, 13, 0.12), 'tint': 0.45},
+        'ecg': {**save('ecg', (solid(heart, coronaries), node), 0.4, 2.15, 13, 0.12), 'tint': 0.6},
         'breast-imaging': {**save('breast-imaging', mammogram(), 1, 2.05, 0, -0.25, on_surface=False, flat=True, rest=0), 'parts': 0, 'faces': True},
         'chest-x-rays': chest,
         'synthetic-x-rays': {**single, 'yaw': 0.0, 'dotted': True, 'rest': 0.5},
-        'protein-docking': {**save('protein-docking', docking(), 0.5, 2.0, 14, -0.35, on_surface=False), 'tint': 0.5},
-        'heart-cells': {**save('heart-cells', tissue(), 1, 2.1, 16, -0.2, on_surface=False), 'parts': 0},
+        'protein-docking': {**save('protein-docking', docking(), 0.62, 2.1, 12, -0.3, on_surface=False), 'tint': 0.8, 'strips': True},
+        'heart-cells': {**save('heart-cells', tissue(), 1, 2.1, 16, -0.2, on_surface=False), 'parts': 0, 'tint': 0.6},
         'outreach': save('outreach', messages(), 0.62, 2.55, 24, 0.0, across=True, on_surface=False, flat=True),
         'brain': {**save('brain', brain(), 0.45, 1.72, 10, -1.0), 'tint': 0.6, 'spots': [[0.5, 0.35, 0.85], [0.75, -0.3, 0.1], [0.68, 0.4, -0.62]]},
         'coaching-app': {**save('coaching-app', conversation(), 1, 1.78, 20, 0.36, across=True, on_surface=False), 'parts': 1},

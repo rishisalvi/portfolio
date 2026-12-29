@@ -1,7 +1,7 @@
 ---
 title: Arrhythmia classification
 line: "Telling five heart rhythms apart, and showing why"
-order: 4
+order: 3
 place: "Two IEEE conference papers"
 dates: "2024"
 result: "Told five heart rhythms apart with 94.44% accuracy."

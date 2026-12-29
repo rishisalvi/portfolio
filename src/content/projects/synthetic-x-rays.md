@@ -1,7 +1,7 @@
 ---
 title: Synthesizing chest X-rays
 line: "20,000 X-rays of patients who never existed"
-order: 3
+order: 4
 place: "Synopsys Championship, 1st Award"
 dates: "2025 to 2026"
 result: "Generated 20,000 X-rays across four conditions to help models learn from limited data."

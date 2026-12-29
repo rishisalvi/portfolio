@@ -10,12 +10,15 @@
   --edge: 1.25rem;
   color-scheme: dark;
 }
+/* The system's cursors are black on macOS and vanish on this page, so these are light. */
+html { cursor: url('/cursors/arrow.png') 3 2, default; cursor: image-set('/cursors/arrow.png' 1x, '/cursors/arrow-2x.png' 2x) 3 2, default; }
+a, button, summary, label, input { cursor: url('/cursors/hand.png') 11 3, pointer; cursor: image-set('/cursors/hand.png' 1x, '/cursors/hand-2x.png' 2x) 11 3, pointer; }
 * { box-sizing: border-box; margin: 0; }
 html { -webkit-text-size-adjust: 100%; }
 body { background: var(--dark); color: var(--bone); font: 400 1.0625rem/1.5 'Archivo Variable', sans-serif; }
 a { color: inherit; text-underline-offset: 0.22em; text-decoration-thickness: 1px; }
 a:hover { text-decoration-thickness: 2px; }
-button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; }
 :focus-visible { outline: 2px solid var(--bone); outline-offset: 4px; }
 ul, ol { list-style: none; padding: 0; }
 img { display: block; max-width: 100%; }
@@ -34,8 +37,8 @@ h2 { font-size: 0.875rem; font-weight: 600; font-stretch: 112%; color: var(--qui
 .hero { position: relative; padding: 0.5rem var(--edge) 2rem; }
 header nav { display: none; }
 header { margin-bottom: 0.9rem; }
-.stage canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
-.stage canvas:active { cursor: grabbing; }
+.stage canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: url('/cursors/turn.png') 16 16, grab; cursor: image-set('/cursors/turn.png' 1x, '/cursors/turn-2x.png' 2x) 16 16, grab; }
+.stage canvas:active { cursor: url('/cursors/turning.png') 16 16, grabbing; cursor: image-set('/cursors/turning.png' 1x, '/cursors/turning-2x.png' 2x) 16 16, grabbing; }
 .stage canvas:focus-visible { outline-offset: -6px; }
 .hero .stage canvas { position: absolute; inset: 0; }
 .hero .stage { height: 21rem; margin: 0.75rem calc(-1 * var(--edge)) 0; position: relative; z-index: 1; }
@@ -73,7 +76,7 @@ article > p:not([class]), .facts p { margin-bottom: 0.9rem; text-wrap: pretty; }
 .result { color: var(--tone); font-size: clamp(1.375rem, 2vw, 1.75rem); font-weight: 600; line-height: 1.2; margin: 1.25rem 0; text-wrap: balance; }
 .parts { border: 0; padding: 0; margin: 1.5rem 0; }
 .parts legend { font-weight: 600; padding: 0; margin-bottom: 0.25rem; }
-.parts label { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; cursor: pointer; }
+.parts label { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; }
 .parts input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--tone); }
 .parts input:focus-visible { outline-offset: 3px; }
 details { border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
@@ -83,7 +86,7 @@ details { border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule
 .figures { display: flex; flex-wrap: wrap; gap: 0.75rem 2rem; margin: 0.5rem 0 1rem; }
 .figures dt { margin: 0; font-size: 1.5rem; font-stretch: 112%; line-height: 1.2; }
 .figures dd { margin: 0; font-size: 0.9375rem; }
-summary { min-height: 3rem; display: flex; align-items: center; justify-content: space-between; font-weight: 600; cursor: pointer; list-style: none; }
+summary { min-height: 3rem; display: flex; align-items: center; justify-content: space-between; font-weight: 600; list-style: none; }
 summary::-webkit-details-marker { display: none; }
 summary::after { content: '+'; font-size: 1.5rem; font-weight: 400; color: var(--tone); }
 [open] > summary::after { content: '−'; }
@@ -99,7 +102,7 @@ details > p { margin-bottom: 0.9rem; text-wrap: pretty; }
 .slide { margin: 1.5rem 0; }
 input:focus-visible { outline-offset: -5px; }
 .slide label { font-weight: 600; }
-.slide input { display: block; width: 100%; height: 2.75rem; margin: 0; accent-color: var(--tone); cursor: pointer; }
+.slide input { display: block; width: 100%; height: 2.75rem; margin: 0; accent-color: var(--tone); }
 .ends { display: flex; justify-content: space-between; font-size: 0.9375rem; color: var(--quiet); }
 
 /* Papers, experience, about */

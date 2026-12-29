@@ -1,5 +1,5 @@
 {
-  "version": "202f1737",
+  "version": "b15f8d49",
   "levels": 100,
   "strands": 4,
   "points": 160,
@@ -20,7 +20,7 @@
       "tilt": 13,
       "yaw": 0.12,
       "flat": false,
-      "tint": 0.45
+      "tint": 0.6
     },
     "breast-imaging": {
       "file": "breast-imaging",
@@ -86,29 +86,30 @@
     "protein-docking": {
       "file": "protein-docking",
       "heat": [
-        0.14,
-        0.03,
-        0.273
+        -0.028,
+        -0.003,
+        0.159
       ],
-      "radius": 0.5,
+      "radius": 0.62,
       "stretch": [
         1,
         1,
         1
       ],
-      "tilt": 14,
-      "yaw": -0.35,
+      "tilt": 12,
+      "yaw": -0.3,
       "flat": false,
       "second": "protein-docking-2",
       "rest": 1,
-      "tint": 0.5
+      "tint": 0.8,
+      "strips": true
     },
     "heart-cells": {
       "file": "heart-cells",
       "heat": [
-        0.023,
-        0.01,
-        0.011
+        0.027,
+        0.001,
+        0.001
       ],
       "radius": 1,
       "stretch": [
@@ -121,7 +122,8 @@
       "flat": false,
       "second": "heart-cells-2",
       "rest": 1,
-      "parts": 0
+      "parts": 0,
+      "tint": 0.6
     },
     "outreach": {
       "file": "outreach",
@@ -145,9 +147,9 @@
     "brain": {
       "file": "brain",
       "heat": [
-        0.654,
+        0.648,
         0.321,
-        0.665
+        0.681
       ],
       "radius": 0.45,
       "stretch": [

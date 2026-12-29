@@ -1,5 +1,5 @@
 ---
-title: Chest X-rays
+title: Pneumonia classification
 line: "Spotting pneumonia, and pointing to where it hides"
 order: 2
 place: "Stanford AIMI"

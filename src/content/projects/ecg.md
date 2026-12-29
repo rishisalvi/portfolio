@@ -1,5 +1,5 @@
 ---
-title: Heart rhythms
+title: Arrhythmia classification
 line: "Telling five heart rhythms apart, and showing why"
 order: 4
 place: "Two IEEE conference papers"

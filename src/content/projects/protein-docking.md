@@ -1,11 +1,11 @@
 ---
-title: Protein docking
+title: Virtual screening for ABR
 line: "Hunting for drugs that beat E. coli's defenses"
 order: 5
 place: "Synopsys Championship, Honorable Mention"
 dates: "2024 to 2025"
 result: "Found a drug match that binds tighter than two common antibiotics, in simulation."
-why: "Some E. coli carry proteins that let them survive antibiotics. Testing drugs against each protein in a lab takes years."
+why: "Some E. coli carry proteins that let them survive antibiotics, which is called antibiotic resistance (ABR). Testing drugs against each protein in a lab takes years."
 mine: "This is a solo project. I filtered the proteins, trained and compared the models, and ran the docking."
 facts:
   - ["100,000 to 5", "proteins, filtered"]

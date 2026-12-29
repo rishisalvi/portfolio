@@ -1,5 +1,5 @@
 {
-  "version": "138a4c10",
+  "version": "202f1737",
   "levels": 100,
   "strands": 4,
   "points": 160,
@@ -106,21 +106,22 @@
     "heart-cells": {
       "file": "heart-cells",
       "heat": [
-        -0.243,
-        -0.378,
-        0.323
+        0.023,
+        0.01,
+        0.011
       ],
-      "radius": 0.72,
+      "radius": 1,
       "stretch": [
         1,
         1,
         1
       ],
-      "tilt": 14,
-      "yaw": 0.0,
+      "tilt": 16,
+      "yaw": -0.2,
       "flat": false,
       "second": "heart-cells-2",
-      "rest": 1
+      "rest": 1,
+      "parts": 0
     },
     "outreach": {
       "file": "outreach",

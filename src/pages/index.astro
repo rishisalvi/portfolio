@@ -108,6 +108,13 @@ const skills = [
   ['Drug discovery and cell biology', 'DeepPurpose, AutoDock Vina, and Seurat'],
   ['Building software', 'Python, Java, C++, R, SQL, Gleam, and React'],
 ];
+// Textbook marker genes, to show how activity tells cell types apart. In the order of the strands in the drawing.
+const genes = [
+  ['TNNT2', 'Heart muscle cells.', 'It helps them contract.'],
+  ['PECAM1', 'Vessel lining cells.', 'It helps hold them together.'],
+  ['COL1A1', 'Connective tissue cells.', 'It builds collagen, which gives the heart its structure.'],
+  ['PTPRC', 'Immune cells.', 'It helps switch on their defenses.'],
+];
 const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
 ---
 <!doctype html>
@@ -207,6 +214,17 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
                     <label><input type="radio" name="part" value="1" /> Glandular tissue</label>
                     <label><input type="radio" name="part" value="2" /> Pectoralis muscle</label>
                   </fieldset>
+                )}
+                {p.id === 'heart-cells' && (
+                  <div>
+                    <fieldset class="parts pills">
+                      <legend>Pick a gene to see which cells use it most</legend>
+                      {genes.map(([gene, cells, does], g) => (
+                        <label><input type="radio" name="gene" value={g} checked={g === 0} data-cells={cells} data-does={does} /> {gene}</label>
+                      ))}
+                    </fieldset>
+                    <p class="marks" aria-live="polite"><strong>{genes[0][1]}</strong> {genes[0][2]}</p>
+                  </div>
                 )}
                 {p.id === 'chest-x-rays' && (
                   <div class="slide">
@@ -499,6 +517,14 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
       const radios = (name: string) => [...document.querySelectorAll<HTMLInputElement>(`[name=${name}]`)];
       for (const radio of radios('part'))
         radio.addEventListener('change', async () => (await working?.scene)?.light('breast-imaging', Number(radio.value)));
+      const marks = document.querySelector('.marks')!;
+      for (const radio of radios('gene'))
+        radio.addEventListener('change', async () => {
+          const cells = document.createElement('strong');
+          cells.textContent = radio.dataset.cells!;
+          marks.replaceChildren(cells, ` ${radio.dataset.does}`);
+          (await working?.scene)?.light('heart-cells', Number(radio.value));
+        });
       for (const radio of radios('view'))
         radio.addEventListener('change', async () => {
           await working?.show('breast-imaging');

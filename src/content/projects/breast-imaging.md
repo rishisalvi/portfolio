@@ -1,5 +1,5 @@
 ---
-title: Breast imaging
+title: Mammogram segmentation
 line: "676K+ mammograms, mapped part by part"
 order: 1
 place: "Gevaert Lab, Stanford"

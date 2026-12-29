@@ -1,5 +1,5 @@
 ---
-title: Synthetic X-rays
+title: Synthesizing chest X-rays
 line: "20,000 X-rays of patients who never existed"
 order: 3
 place: "Synopsys Championship, 1st Award"

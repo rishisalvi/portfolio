@@ -223,28 +223,43 @@ def docking():
     return spread(before), pocket, spread(after)
 
 
-def cells():
-    """Cells mixed together, then sorted into groups. Each cell is a small ball cut into eight rings."""
-    rng = np.random.default_rng(4)
-    groups = [(-0.66, 0.42, 0.1, 11), (0.15, 0.72, -0.3, 8), (0.72, 0.1, 0.1, 11), (-0.3, -0.5, 0.35, 11), (0.55, -0.82, -0.2, 9)]
+def tissue():
+    """A piece of heart tissue, then the same cells taken apart by type. Strands: muscle, vessel lining, connective tissue, immune cells."""
+    def muscle():  # a brick-like cell, banded like real heart muscle
+        for h in np.linspace(-1, 1, 25):
+            s = 0.23 * (1 - 0.4 * abs(h) ** 9) * (1 + 0.03 * np.cos(h * 25))
+            box = Polygon([(-s, -s * 0.85), (s, -s * 0.85), (s, s * 0.85), (-s, s * 0.85)]).buffer(-s * 0.45).buffer(s * 0.45)
+            yield np.insert(resample(box.exterior.coords), 1, h * 0.52, axis=1)
 
-    def place(count, centre, spread_by, taken):
-        spots = []
-        while len(spots) < count:
-            p = rng.normal(centre, spread_by)
-            r = 0.11 if taken is None else taken[len(spots)]
-            if all(np.linalg.norm(p - q) > r + s for q, s in spots) and np.linalg.norm(p) < 1.25:
-                spots.append((p, r))
-        return spots
+    def vessel():  # an open tube, slightly bent, bulging where each lining cell sits
+        for h in np.linspace(-1, 1, 50):
+            yield ring(0.05 * np.sin(h * 2.4), h * 0.8, 0.04 * np.cos(h * 2), 0.2 + 0.014 * np.cos(h * 15))
 
-    sorted_, sizes = [], rng.uniform(0.115, 0.175, sum(g[3] for g in groups))
-    for *centre, count in groups:
-        sorted_ += place(count, centre, (0.24, 0.21, 0.26), sizes[len(sorted_):])
-    mixed = place(len(sorted_), (0, 0, 0), (0.55, 0.5, 0.45), sizes)
-    pairs = [[ring(p[0], p[1] + r * h, p[2], r * np.sqrt(1 - h * h)) for p, r in (m, g)]
-             for h in np.cos((np.arange(8) + 0.5) * np.pi / 8) for m, g in zip(mixed, sorted_)]
-    pairs.sort(key=lambda pair: -pair[1][0, 1])
-    return spread([m for m, _ in pairs]), groups[3][:3], spread([g for _, g in pairs])
+    def connective(turn):  # a long thin cell with a twist, thickest in the middle
+        for h in np.linspace(-1, 1, 25):
+            edge = (0.025 + 0.17 * (1 - abs(h)) ** 1.3) * (1 + 0.45 * np.cos(3 * (ANGLES - turn - h * 0.8)))
+            yield np.c_[edge * np.cos(ANGLES), np.full(POINTS, h * 0.46), edge * np.sin(ANGLES)]
+
+    def immune(size):
+        for h in np.cos((np.arange(10) + 0.5) * np.pi / 10):
+            yield ring(0, size * h, 0, size * np.sqrt(1 - h * h))
+
+    corners = [(-1, 1), (1, 1), (-1, -1), (1, -1)]
+    # Each cell: its loops, where it sits in the tissue, and where it goes once sorted.
+    muscles = [(muscle(), (0.33 * i, 0.3 * i * j, 0.33 * j), (-0.6 + 0.27 * i, 0.5 + 0.05 * i * j, 0.25 * j)) for i, j in corners]
+    vessels = [(vessel(), (0, 0, 0), (0.62, 0.26, 0))]
+    fibres = [(connective(k), (x, y, z), (-0.6 + 0.24 * i, -0.62 + 0.06 * i * j, 0.22 * j))
+              for k, ((i, j), (x, y, z)) in enumerate(zip(corners, [(-0.72, 0.45, 0), (0.72, -0.45, 0.1), (0.05, 0.5, 0.68), (0, -0.4, -0.7)]))]
+    balls = [(immune(s), spot, sorted_) for s, spot, sorted_ in (
+        (0.15, (0.74, 0.35, 0.05), (0.24, -0.86, 0.2)), (0.13, (-0.74, -0.32, 0.1), (0.56, -0.92, 0.3)), (0.16, (0.0, -0.32, 0.7), (0.9, -0.84, 0.15)),
+        (0.13, (0.02, 0.35, -0.72), (0.42, -0.72, -0.2)), (0.14, (0.0, 0.98, 0.0), (0.76, -0.74, -0.2)))]
+    states = [[], []]
+    for kind in (muscles, vessels, fibres, balls):
+        made = [(list(cell), *places) for cell, *places in kind]
+        for state, k in zip(states, (1, 2)):
+            state.append([loop + cell[k] for cell in made for loop in cell[0]])
+    a, b = (np.array([part[i * len(part) // LEVELS] for i in range(LEVELS) for part in state]) for state in states)
+    return a, (0, 0, 0), b
 
 
 THERE_AND_BACK = np.r_[np.linspace(0, 1, POINTS // 2), np.linspace(1, 0, POINTS // 2)]
@@ -533,7 +548,7 @@ def main():
         'chest-x-rays': chest,
         'synthetic-x-rays': {**single, 'yaw': 0.0, 'dotted': True, 'rest': 0.5},
         'protein-docking': {**save('protein-docking', docking(), 0.5, 2.0, 14, -0.35, on_surface=False), 'tint': 0.5},
-        'heart-cells': save('heart-cells', cells(), 0.72, 2.1, 14, 0.0, on_surface=False),
+        'heart-cells': {**save('heart-cells', tissue(), 1, 2.1, 16, -0.2, on_surface=False), 'parts': 0},
         'outreach': save('outreach', messages(), 0.62, 2.55, 24, 0.0, across=True, on_surface=False, flat=True),
         'brain': {**save('brain', brain(), 0.45, 1.72, 10, -1.0), 'tint': 0.6, 'spots': [[0.5, 0.35, 0.85], [0.75, -0.3, 0.1], [0.68, 0.4, -0.62]]},
         'coaching-app': {**save('coaching-app', conversation(), 1, 1.78, 20, 0.36, across=True, on_surface=False), 'parts': 1},

@@ -27,6 +27,8 @@ type Spec = {
   tint?: number;
 };
 const specs = data.shapes as Record<ShapeName, Spec>;
+/** Glandular tissue, strand 1, is part of the breast, so choosing the breast lights both. */
+const strandOf = (name: ShapeName, part: number) => (specs[name].faces && part === 0 ? 0.5 : part);
 
 const shared = /* glsl */ `
   precision highp float;
@@ -80,7 +82,7 @@ const shared = /* glsl */ `
     vHeat = mix(spot, max(spot * 0.45, activation(b)), uWaveOn);
     if (uPart > -0.5) {
       float strand = float(loop % ${strands});
-      bool lit = strand == uPart || (uPart == 0.0 && strand == 1.0); // glandular tissue is part of the breast
+      bool lit = abs(strand - uPart) < 0.6; // halfway between two strands lights both
       vHeat = lit ? 0.3 + 0.55 * float(loop / ${strands}) / ${levels}.0 : 0.0;
     }
     vX = b.x;
@@ -376,7 +378,7 @@ export async function start(stage: HTMLElement, { first, onBeat, onBreath, onSta
     spotGoal.set(x, y, z);
     uniforms.uStretch.value.set(stretch[0], stretch[1], stretch[2]);
     uniforms.uSettles.value = specs[name].rest === 0 ? 0 : 1;
-    uniforms.uPart.value = parts === undefined ? -1 : part;
+    uniforms.uPart.value = parts === undefined ? -1 : strandOf(name, part);
   }
   light(shown);
   if (specs[shown].breathes) air.geometry = await airGeometry();
@@ -610,7 +612,7 @@ export async function start(stage: HTMLElement, { first, onBeat, onBreath, onSta
     light(name: ShapeName, index: number) {
       chosen.set(name, index);
       if (name !== shown) return;
-      if (specs[name].parts !== undefined) uniforms.uPart.value = index;
+      if (specs[name].parts !== undefined) uniforms.uPart.value = strandOf(name, index);
       const area = specs[name].spots?.[index];
       if (area) spotGoal.fromArray(area);
     },

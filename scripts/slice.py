@@ -443,7 +443,7 @@ def main():
     (OUT / 'air.bin').write_bytes((states * 16383).astype('<i2').tobytes())
     print('air', states.shape, states.max((0, 1, 2)).round(2))
     single = {k: v for k, v in chest.items() if k not in ('second', 'rest')}
-    chest |= {'breathes': True, 'tint': 0.8}
+    chest |= {'breathes': True, 'tint': 0.6}
     meta = {
         'ecg': save('ecg', (solid(heart, coronaries), node), 0.4, 2.15, 13, 0.12),
         'breast-imaging': {**save('breast-imaging', mammogram(), 1, 2.05, 0, -0.25, on_surface=False, flat=True), 'parts': True},
@@ -452,7 +452,7 @@ def main():
         'protein-docking': save('protein-docking', docking(), 0.42, 2.5, 16, -0.3, across=True, on_surface=False),
         'heart-cells': save('heart-cells', cells(), 0.72, 2.1, 14, 0.0, on_surface=False),
         'outreach': save('outreach', messages(), 0.62, 2.45, 20, 0.0, across=True, on_surface=False, flat=True, rest=0),
-        'brain': {**save('brain', brain(), 0.45, 1.72, 10, -1.0), 'tint': 0.8, 'spots': [[0.5, 0.35, 0.85], [0.75, -0.3, 0.1], [0.68, 0.4, -0.62]]},
+        'brain': {**save('brain', brain(), 0.45, 1.72, 10, -1.0), 'tint': 0.6, 'spots': [[0.5, 0.35, 0.85], [0.75, -0.3, 0.1], [0.68, 0.4, -0.62]]},
         'coaching-app': save('coaching-app', ripples(), 0.42, 2.25, 34, 0.0, across=True, on_surface=False, flat=True),
     }
     (ROOT / 'src/shapes.json').write_text(json.dumps({'levels': LEVELS, 'strands': STRANDS, 'points': POINTS, 'shapes': meta}, indent=2) + '\n')

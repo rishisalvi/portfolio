@@ -57,7 +57,7 @@
       "second": "chest-x-rays-2",
       "rest": 1,
       "breathes": true,
-      "tint": 0.8
+      "tint": 0.6
     },
     "synthetic-x-rays": {
       "file": "chest-x-rays",
@@ -151,7 +151,7 @@
       "tilt": 10,
       "yaw": -1.0,
       "flat": false,
-      "tint": 0.8,
+      "tint": 0.6,
       "spots": [
         [
           0.5,

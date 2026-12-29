@@ -166,6 +166,8 @@ const lineFragment = /* glsl */ `
     c = mix(c, ramp(vTouch), smoothstep(0.12, 0.5, vTouch));
     float pass = 1.0 - (vY - uScan) / 0.45;
     if (pass > 0.0) c = mix(c, ramp(pass), smoothstep(0.0, 0.2, pass));
+    // Softened a little, so the drawings sit with the text colors.
+    c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.68);
     gl_FragColor = vec4(c, 1.0);
   }
 `;
@@ -209,7 +211,8 @@ const airFragment = /* glsl */ `
     // Fresh air is pale yellow. Used air leaves red and violet.
     vec3 used = mix(vec3(0.820, 0.286, 0.357), vec3(0.62, 0.36, 0.82), vAlong);
     vec3 moving = uFlow > 0.0 ? vec3(0.984, 0.906, 0.631) : used;
-    gl_FragColor = vec4(mix(vec3(0.976, 0.627, 0.322), moving, smoothstep(0.0, 0.3, alpha)), max(alpha, tree));
+    vec3 c = mix(vec3(0.976, 0.627, 0.322), moving, smoothstep(0.0, 0.3, alpha));
+    gl_FragColor = vec4(mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.68), max(alpha, tree));
   }
 `;
 const fillFragment = /* glsl */ `

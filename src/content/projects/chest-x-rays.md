@@ -1,7 +1,7 @@
 ---
 title: Chest X-rays
 line: "Spotting pneumonia, and pointing to where it hides"
-order: 3
+order: 2
 place: "Stanford AIMI"
 dates: "Summer 2025"
 result: "Detected pneumonia with a 0.904 AUROC."

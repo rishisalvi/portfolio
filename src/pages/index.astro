@@ -474,7 +474,10 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
       const near = new IntersectionObserver((entries) => {
         for (const e of entries) if (e.isIntersecting) at = e.target.id as ShapeName;
         working?.show(at);
-      }, { rootMargin: '-60% 0px -40% 0px' });
+        const next = document.getElementById(at)?.nextElementSibling;
+        if (next && working && !reduced) import('../scripts/contours').then((m) => m.preload(next.id as ShapeName));
+        // Switches in the middle of the space the text has. On small screens the drawing covers the top 36%.
+      }, { rootMargin: innerWidth < 960 ? '-68% 0px -32% 0px' : '-50% 0px -50% 0px' });
       for (const a of document.querySelectorAll('article')) near.observe(a);
 
       // About: each idea lights its own area of the brain.

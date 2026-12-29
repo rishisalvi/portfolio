@@ -1,7 +1,7 @@
 ---
 title: Heart rhythms
 line: "Telling five heart rhythms apart, and showing why"
-order: 5
+order: 4
 place: "Two IEEE conference papers"
 dates: "2024"
 result: "Told five heart rhythms apart with 94.44% accuracy."

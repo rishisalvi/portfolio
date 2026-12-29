@@ -3,6 +3,7 @@
 Run: pip install trimesh shapely scipy networkx contourpy numpy && python scripts/slice.py
 Every shape has LEVELS x STRANDS closed loops of POINTS points, so any shape can turn into any other.
 """
+import hashlib
 import json
 from functools import partial
 from multiprocessing import Pool, cpu_count
@@ -506,7 +507,9 @@ def main():
         'brain': {**save('brain', brain(), 0.45, 1.72, 10, -1.0), 'tint': 0.6, 'spots': [[0.5, 0.35, 0.85], [0.75, -0.3, 0.1], [0.68, 0.4, -0.62]]},
         'coaching-app': {**save('coaching-app', conversation(), 1, 1.32, 56, 0.35, across=True, on_surface=False), 'parts': 1},
     }
-    (ROOT / 'src/shapes.json').write_text(json.dumps({'levels': LEVELS, 'strands': STRANDS, 'points': POINTS, 'shapes': meta}, indent=2) + '\n')
+    # Changes with the drawings, so browsers never pair a saved old drawing with new text.
+    version = hashlib.sha1(b''.join(p.read_bytes() for p in sorted(OUT.glob('*.bin')))).hexdigest()[:8]
+    (ROOT / 'src/shapes.json').write_text(json.dumps({'version': version, 'levels': LEVELS, 'strands': STRANDS, 'points': POINTS, 'shapes': meta}, indent=2) + '\n')
 
 
 if __name__ == '__main__':

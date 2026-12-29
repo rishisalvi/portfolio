@@ -238,7 +238,7 @@ function toTexture(xyzw: Float32Array) {
 type Raw = { xyzw: Float32Array; index: Uint16Array };
 
 async function read(file: string): Promise<Raw> {
-  const response = await fetch(`shapes/${file}.bin`);
+  const response = await fetch(`shapes/${file}.bin?v=${data.version}`);
   if (!response.ok) throw new Error(`${file}: ${response.status}`);
   const raw = new Int16Array(await response.arrayBuffer());
   const xyzw = new Float32Array(LOOPS * points * 4);
@@ -261,11 +261,16 @@ function file(name: string) {
   return files.get(name)!;
 }
 
+/** Downloads a shape before it is needed. */
+export function preload(name: ShapeName) {
+  for (const f of [specs[name].file, specs[name].second]) if (f) file(f).catch(() => {}); // show() reports a failure
+}
+
 const AIR_STEPS = 48;
 let airFile: Promise<BufferGeometry> | undefined;
 /** Ribbons along every path of air, in both breath states. */
 function airGeometry() {
-  return (airFile ??= fetch('shapes/air.bin').then(async (response) => {
+  return (airFile ??= fetch(`shapes/air.bin?v=${data.version}`).then(async (response) => {
     if (!response.ok) throw new Error(`air: ${response.status}`);
     const raw = new Int16Array(await response.arrayBuffer());
     const half = raw.length / 2, paths = half / 3 / AIR_STEPS;
@@ -439,6 +444,7 @@ export async function start(stage: HTMLElement, { first, onBeat, onState }: Opti
     uniforms.uState.value = 0;
     breath = 0;
     shown = name;
+    stage.dataset.shown = name;
     uniforms.uHeatOn.value = 0;
     light(name);
   }

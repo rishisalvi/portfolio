@@ -1,7 +1,7 @@
 ---
 title: Protein docking
 line: "Hunting for drugs that beat E. coli's defenses"
-order: 6
+order: 5
 place: "Synopsys Championship, Honorable Mention"
 dates: "2024 to 2025"
 result: "Found a drug match that binds tighter than two common antibiotics, in simulation."

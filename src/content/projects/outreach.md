@@ -1,7 +1,7 @@
 ---
 title: Outreach strategy
 line: "Why 64% of messages never arrived"
-order: 2
+order: 7
 place: "Phoenix Consulting Group, for CareHive"
 dates: "2026 to now"
 result: "Found the email failure blocking 64% of outreach."

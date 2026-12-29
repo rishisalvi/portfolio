@@ -1,7 +1,7 @@
 ---
 title: Heart cells
 line: "Tracing a heart defect back to its cells"
-order: 7
+order: 6
 place: "Sean Wu Lab, Stanford"
 dates: "2024 to 2025"
 result: "Researched 100+ genes that may play a part in a heart defect."

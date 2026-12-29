@@ -2,7 +2,7 @@
 title: Health outreach analysis
 line: "Why 64% of messages never arrived"
 order: 7
-place: "Phoenix Consulting Group, for CareHive"
+place: "On behalf of Phoenix Consulting Group"
 dates: "2026 to now"
 result: "Found the email failure blocking 64% of outreach."
 why: "A reminder about your care only helps if it reaches you."
@@ -15,7 +15,7 @@ facts:
 
 ## The problem
 
-CareHive contacts members about their care. The outreach sits inside a $173.8M savings pool, so messages that go missing matter both to members and to the budget.
+The client, CareHive, contacts members about their care. The outreach sits inside a $173.8M savings pool, so messages that go missing matter both to members and to the budget.
 
 ## What I did
 

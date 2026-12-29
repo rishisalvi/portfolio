@@ -1,8 +1,8 @@
 {
-  "version": "dc0a6ddb",
+  "version": "577e8134",
   "levels": 100,
   "strands": 4,
-  "points": 128,
+  "points": 160,
   "shapes": {
     "ecg": {
       "file": "ecg",
@@ -19,7 +19,8 @@
       ],
       "tilt": 13,
       "yaw": 0.12,
-      "flat": false
+      "flat": false,
+      "tint": 0.45
     },
     "breast-imaging": {
       "file": "breast-imaging",
@@ -85,9 +86,9 @@
     "protein-docking": {
       "file": "protein-docking",
       "heat": [
-        0.208,
-        -0.064,
-        0.264
+        0.14,
+        0.03,
+        0.273
       ],
       "radius": 0.5,
       "stretch": [
@@ -143,9 +144,9 @@
     "brain": {
       "file": "brain",
       "heat": [
-        0.606,
-        0.339,
-        0.669
+        0.654,
+        0.321,
+        0.665
       ],
       "radius": 0.45,
       "stretch": [
@@ -179,7 +180,7 @@
       "file": "coaching-app",
       "heat": [
         0.0,
-        -0.068,
+        -0.057,
         0.0
       ],
       "radius": 1,

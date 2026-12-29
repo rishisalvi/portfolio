@@ -14,7 +14,6 @@ facts:
 links:
   - { label: "Rhythm paper", href: "https://ieeexplore.ieee.org/abstract/document/10771053" }
   - { label: "Bradycardia paper", href: "https://ieeexplore.ieee.org/abstract/document/10504361" }
-  - { label: "Demo code on GitHub", href: "https://github.com/rishisalvi/rishisalvi.github.io/blob/main/src/scripts/ecg.ts" }
 ---
 
 ## The rhythm model

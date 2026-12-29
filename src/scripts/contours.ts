@@ -126,7 +126,7 @@ const lineVertex = /* glsl */ `
     vLight = mix(1.0, 0.42 + 0.58 * pow(lit, 0.7), uRound);
     // Lines darken where they dip into a groove and brighten on a fold.
     vec3 here = texelFetch(uTo, ivec2(pt, loop), 0).xyz;
-    vec3 sides = texelFetch(uTo, ivec2((pt + 3) % ${points}, loop), 0).xyz + texelFetch(uTo, ivec2((pt + ${points - 3}) % ${points}, loop), 0).xyz;
+    vec3 sides = texelFetch(uTo, ivec2((pt + 4) % ${points}, loop), 0).xyz + texelFetch(uTo, ivec2((pt + ${points - 4}) % ${points}, loop), 0).xyz;
     float dip = dot(normalize(vec3(along.z, 0.0, -along.x) + 1e-6), sides * 0.5 - here);
     vLight *= 1.0 + uTint * (0.22 * smoothstep(0.0, 0.03, -dip) - 0.78 * smoothstep(0.0, 0.022, dip));
 

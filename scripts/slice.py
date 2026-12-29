@@ -19,7 +19,7 @@ from shapely.geometry import Polygon
 
 ROOT = Path(__file__).parent.parent
 OUT = ROOT / 'public/shapes'
-LEVELS, STRANDS, POINTS = 100, 4, 128
+LEVELS, STRANDS, POINTS = 100, 4, 160  # the page numbers points with 16 bits, so keep the product under 65,536
 ANY = (-9, 9)
 
 
@@ -32,6 +32,7 @@ def load(name, parts):
             T, g = scene.graph[node]
             m = scene.geometry[g].copy()
             m.apply_transform(T)
+            m.metadata['right_edge'] = 'right' in node and 'marginal' in node
             m.metadata['chamber'] = 'ventricle' in node or 'atrium' in node
             found.append((m, clip))
     return found
@@ -80,8 +81,8 @@ def solid(meshes, details=(), carve=None):
         # Torn mesh edges leave a few slices empty. Fill any gap that has solid just above and below it.
         volume = gaussian_filter(grey_closing(volume, (13, 1, 1)), 1.7)
         if details:
-            raised = np.array(pool.map(partial(fill_level, details, xs, zs, 0.0011), ys, chunksize=8))
-            volume = np.maximum(volume, gaussian_filter(raised, 0.9))
+            raised = np.array(pool.map(partial(fill_level, details, xs, zs, 0.0017), ys, chunksize=8))
+            volume = np.maximum(volume, gaussian_filter(raised, 1.5))
     if carve:
         volume = carve(volume, xs, ys, zs)
     used = np.flatnonzero((volume > 0.5).sum((1, 2)) > 25)
@@ -188,14 +189,16 @@ def docking():
     rng = np.random.default_rng(3)
     xs, zs = np.linspace(-1.1, 1.3, 300), np.linspace(-0.9, 1.6, 300)
     x, z = np.meshgrid(xs, zs)
-    balls = [np.zeros(3)]
-    while len(balls) < 120:  # a chain folded back on itself
-        p = balls[-1] + 0.17 * (lambda v: v / np.linalg.norm(v))(rng.normal(size=3))
-        if np.linalg.norm(p / [0.74, 0.66, 0.56]) < 1 and all(np.linalg.norm(p - q) > 0.1 for q in balls[:-1]):
+    balls = []
+    for p in rng.uniform(-1, 1, (60000, 3)) * [0.84, 0.74, 0.66]:  # atoms packed into a rounded, uneven body
+        reach = np.linalg.norm(p / [0.84, 0.74, 0.66]) + 0.13 * np.sin(p[0] * 6 + 1) * np.sin(p[1] * 6) + 0.1 * np.sin(p[2] * 7 + p[0] * 4)
+        if reach < 0.92 and all(np.linalg.norm(p - q) > 0.165 for q in balls):
             balls.append(p)
     balls = np.array(balls)
     pocket = np.array([0.1, 0.04, 0.6])
-    drug = [np.array(p) + pocket for p in ((-0.17, 0.05, -0.04), (-0.05, -0.05, 0.02), (0.07, 0.03, -0.02), (0.18, -0.04, 0.04), (0.08, 0.14, 0.03))]
+    # A ring of six atoms with a short tail, like many real drugs.
+    drug = [pocket + [0.1 * np.cos(a) - 0.09, 0.1 * np.sin(a), 0.02 * np.sin(2 * a)] for a in np.arange(6) * np.pi / 3]
+    drug += [pocket + p for p in ([0.11, 0.01, 0.02], [0.19, -0.06, 0.03], [0.28, -0.02, 0.05], [-0.14, 0.19, 0])]
     apart = np.array([0.34, 0.1, 0.72])
 
     def largest(field, count):
@@ -205,9 +208,9 @@ def docking():
 
     before, after = [], []
     for y in np.linspace(0.8, -0.8, LEVELS):
-        bumps = sum(np.exp(-((x - p[0]) ** 2 + (y - p[1]) ** 2 + (z - p[2]) ** 2) / 0.1 ** 2) for p in balls) - 0.42
-        hole = np.sqrt(((x - pocket[0]) / 0.33) ** 2 + ((y - pocket[1]) / 0.25) ** 2 + ((z - pocket[2]) / 0.32) ** 2) - 1
-        ligand = sum(np.exp(-((x - p[0]) ** 2 + (y - p[1]) ** 2 + (z - p[2]) ** 2) / 0.075 ** 2) for p in drug) - 0.45
+        bumps = sum(np.exp(-((x - p[0]) ** 2 + (y - p[1]) ** 2 + (z - p[2]) ** 2) / 0.105 ** 2) for p in balls if abs(y - p[1]) < 0.26) - 0.5
+        hole = np.sqrt(((x - pocket[0]) / 0.38) ** 2 + ((y - pocket[1]) / 0.27) ** 2 + ((z - pocket[2]) / 0.32) ** 2) - 1
+        ligand = sum(np.exp(-((x - p[0]) ** 2 + (y - p[1]) ** 2 + (z - p[2]) ** 2) / 0.06 ** 2) for p in drug) - 0.5
         found = [(l, 1) for l in largest(ligand, 1)]
         found = [(l, 0) for l in largest(np.minimum(bumps, hole), STRANDS - len(found))] + found
         if not found:
@@ -323,14 +326,21 @@ def brain():
         d = np.sqrt(sum(((a - c) / s) ** 2 for a, c, s in zip((side, y, z), centre, r)))
         return (1 - d) * min(r)
 
-    # Winding folds: the places where smoothed noise crosses zero.
-    noise = np.random.default_rng(8).normal(size=x.shape)
-    noise = gaussian_filter(noise, (7.5, 5.5, 5.5)) - gaussian_filter(noise, (10, 7.5, 7.5))
-    folds = np.exp(-((noise / noise.std() / 0.45) ** 2))
+    # Winding folds. Sharpening and smoothing noise over and over leaves long ridges of even width, like a maze.
+    maze = np.random.default_rng(8).normal(size=x.shape)
+    for _ in range(14):
+        maze = gaussian_filter(maze, (3.6, 2.6, 2.6)) - gaussian_filter(maze, (5.8, 4.2, 4.2))
+        maze = np.tanh(2.2 * maze / maze.std())
+    # Each fold runs straight in from the surface, so the pattern is read off one shell around each half.
+    out = np.stack([y - 0.05, z, side - 0.25])
+    out /= np.sqrt((out[0] / 0.55) ** 2 + (out[1] / 0.95) ** 2 + (out[2] / 0.4) ** 2) + 1e-6
+    where = [(out[0] + 0.05 - ys[0]) / 0.011, (out[1] - zs[0]) / 0.011, (np.sign(x) * (out[2] + 0.25) - xs[0]) / 0.011]
+    folds = np.clip((0.15 - map_coordinates(maze, where, order=1, mode='nearest')) / 0.9, 0, 1) ** 1.3
+    folds *= np.clip((0.74 - y) / 0.3, 0.25, 1)  # shallower on top, where level lines would turn them into steps
     halves = np.maximum(ball((0.3, 0.12, 0), (0.4, 0.58, 0.98)), ball((0.3, 0.0, -0.5), (0.34, 0.42, 0.52)))
     halves = np.minimum(halves, y + 0.3 + 0.12 * z)
     temple = ball((0.44, -0.3, 0.12), (0.24, 0.23, 0.56))
-    halves = np.minimum(np.maximum(halves, temple), 0.5 * (side - 0.018)) - 0.06 * folds
+    halves = np.minimum(np.maximum(halves, temple), 0.5 * (side - 0.018)) - 0.075 * folds
     cleft = np.abs(y + 0.13 - 0.28 * (0.45 - z)) + 9 * np.clip(np.abs(z - 0.2) - 0.42, 0, None)
     halves -= 0.09 * np.exp(-((cleft / 0.035) ** 2)) * (side > 0.4)
     small = ball((0.16, -0.47, -0.58), (0.37, 0.24, 0.32)) - 0.022 * (1 + np.sin(y * 90))
@@ -464,6 +474,8 @@ def main():
     })
     # This heart lies nearly flat in the body. Tipping it brings the apex down to the familiar pose.
     tip = trimesh.transformations.rotation_matrix(np.radians(-24), [0, 0, 1], [0.03, 0.45, 0])
+    # The right marginal branch runs along the level lines, which would draw it as a ragged edge.
+    coronaries = [(m, c) for m, c in coronaries if not m.metadata['right_edge']]
     for m, _ in heart + coronaries:
         m.apply_transform(tip)
     node = (tip @ [-0.03, 0.474, -0.03, 1])[:3]  # sinoatrial node: where the superior vena cava meets the right atrium
@@ -497,7 +509,7 @@ def main():
     single = {k: v for k, v in chest.items() if k not in ('second', 'rest')}
     chest |= {'breathes': True, 'tint': 0.6}
     meta = {
-        'ecg': save('ecg', (solid(heart, coronaries), node), 0.4, 2.15, 13, 0.12),
+        'ecg': {**save('ecg', (solid(heart, coronaries), node), 0.4, 2.15, 13, 0.12), 'tint': 0.45},
         'breast-imaging': {**save('breast-imaging', mammogram(), 1, 2.05, 0, -0.25, on_surface=False, flat=True, rest=0), 'parts': 0, 'faces': True},
         'chest-x-rays': chest,
         'synthetic-x-rays': {**single, 'yaw': 0.0, 'dotted': True, 'rest': 0.5},
@@ -505,7 +517,7 @@ def main():
         'heart-cells': save('heart-cells', cells(), 0.72, 2.1, 14, 0.0, on_surface=False),
         'outreach': save('outreach', messages(), 0.62, 2.55, 24, 0.0, across=True, on_surface=False, flat=True),
         'brain': {**save('brain', brain(), 0.45, 1.72, 10, -1.0), 'tint': 0.6, 'spots': [[0.5, 0.35, 0.85], [0.75, -0.3, 0.1], [0.68, 0.4, -0.62]]},
-        'coaching-app': {**save('coaching-app', conversation(), 1, 1.32, 56, 0.35, across=True, on_surface=False), 'parts': 1},
+        'coaching-app': {**save('coaching-app', conversation(), 1, 1.12, 56, 0.35, across=True, on_surface=False), 'parts': 1},
     }
     # Changes with the drawings, so browsers never pair a saved old drawing with new text.
     version = hashlib.sha1(b''.join(p.read_bytes() for p in sorted(OUT.glob('*.bin')))).hexdigest()[:8]

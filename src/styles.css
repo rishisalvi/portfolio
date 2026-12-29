@@ -83,7 +83,6 @@ details { border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule
 .figures { display: flex; flex-wrap: wrap; gap: 0.75rem 2rem; margin: 0.5rem 0 1rem; }
 .figures dt { margin: 0; font-size: 1.5rem; font-stretch: 112%; line-height: 1.2; }
 .figures dd { margin: 0; font-size: 0.9375rem; }
-.tally { flex-basis: 100%; color: var(--quiet); }
 summary { min-height: 3rem; display: flex; align-items: center; justify-content: space-between; font-weight: 600; cursor: pointer; list-style: none; }
 summary::-webkit-details-marker { display: none; }
 summary::after { content: '+'; font-size: 1.5rem; font-weight: 400; color: var(--tone); }
@@ -95,6 +94,7 @@ details > p { margin-bottom: 0.9rem; text-wrap: pretty; }
 .pills legend { margin-bottom: 0; }
 .reading { min-height: 4.5em; }
 
+.breath { font-size: 1.75rem; font-weight: 800; font-stretch: 125%; line-height: 1.2; margin-bottom: 0.75rem; }
 .slide { margin: 1.5rem 0; }
 input:focus-visible { outline-offset: -5px; }
 .slide label { font-weight: 600; }

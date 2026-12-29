@@ -306,12 +306,14 @@ export type Options = {
   first?: ShapeName;
   /** Called every drawn frame. `height(ago)` is the ECG that many seconds ago. */
   onBeat?: (height: (ago: number) => number, dt: number) => void;
+  /** Called when a breath turns. */
+  onBreath?: (inward: boolean) => void;
   /** Called when a shape changes state by itself, so its control can follow. */
   onState?: (name: ShapeName, state: number) => void;
 };
 
 /** Draws the stacked contour lines. Throws if WebGL or the data is unavailable. */
-export async function start(stage: HTMLElement, { first, onBeat, onState }: Options = {}) {
+export async function start(stage: HTMLElement, { first, onBeat, onBreath, onState }: Options = {}) {
   const renderer = new WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
   const loaded = new Map<string, Loaded>();
   const get = async (key: string) => {
@@ -362,7 +364,7 @@ export async function start(stage: HTMLElement, { first, onBeat, onState }: Opti
   const lean = new Vector2(), leanGoal = new Vector2();
   const spotGoal = new Vector3();
   const chosen = new Map<ShapeName, number>(); // the part or area lit in each shape
-  let touch = 0, held = false, goal = 0, breath = 0; // held: someone chose a state, and goal is that state
+  let touch = 0, held = false, goal = 0, breath = 0, breaths = 12, inward: boolean | undefined; // held: someone chose a state, and goal is that state
   let sway = 0, beat = 0, count = 0, clock = 0, rhythm: Rhythm = 'normal', cycle = nextCycle(rhythm, 0), lastCycle = cycle, sinceMorph = MORPH, intro = first ? 9 : 0;
   let paused = false, visible = true, dragging = false;
 
@@ -465,11 +467,12 @@ export async function start(stage: HTMLElement, { first, onBeat, onState }: Opti
     uniforms.uTint.value += ((spec.tint ?? 0) - uniforms.uTint.value) * settle;
     uniforms.uDots.value = spec.dotted && sinceMorph > MORPH / 2 ? 1 : 0;
     if (spec.breathes) {
-      if (!paused && sinceMorph > MORPH) breath = (breath + dt / 5) % 1;
+      if (!paused && sinceMorph > MORPH) breath = (breath + (dt * breaths) / 60) % 1;
       // In for the first 40% of each breath, out for the rest.
       const turn = Math.PI * (breath < 0.4 ? breath / 0.4 : 1 + (breath - 0.4) / 0.6);
       uniforms.uState.value = 0.5 - 0.5 * Math.cos(turn);
       uniforms.uFlow.value = paused ? uniforms.uFlow.value : Math.sin(turn);
+      if (inward !== breath < 0.4) onBreath?.((inward = breath < 0.4));
     } else if (spec.faces) {
       const side = Math.cos(body.rotation.y) < 0 ? 1 : 0;
       if (side !== uniforms.uState.value && sinceMorph > MORPH / 2) onState?.(shown, (uniforms.uState.value = side));
@@ -602,6 +605,7 @@ export async function start(stage: HTMLElement, { first, onBeat, onState }: Opti
       count = beat = 0;
       cycle = lastCycle = nextCycle(rhythm, 0);
     },
+    breathe: (perMinute: number) => (breaths = perMinute),
     /** Lights one part or area of a shape that has them. */
     light(name: ShapeName, index: number) {
       chosen.set(name, index);

@@ -208,20 +208,13 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
                     <label><input type="radio" name="part" value="2" /> Pectoralis muscle</label>
                   </fieldset>
                 )}
-                {p.id === 'outreach' && (
-                  <fieldset class="parts pills">
-                    <legend>Follow 100 messages</legend>
-                    <label><input type="radio" name="sent" value="0" /> As planned</label>
-                    <label><input type="radio" name="sent" value="1" checked /> What happened</label>
-                    <p class="tally" aria-live="polite">36 arrive. 64 stop at the email failure.</p>
-                  </fieldset>
-                )}
-                {p.id === 'coaching-app' && (
-                  <fieldset class="parts pills">
-                    <legend>Follow the conversation</legend>
-                    <label><input type="radio" name="side" value="1" checked /> Client</label>
-                    <label><input type="radio" name="side" value="2" /> Coach</label>
-                  </fieldset>
+                {p.id === 'chest-x-rays' && (
+                  <div class="slide">
+                    <p class="breath" aria-hidden="true">Inhale</p>
+                    <label for="breaths">Change the breathing rate</label>
+                    <input id="breaths" type="range" min="6" max="30" value="12" />
+                    <output for="breaths">12 breaths a minute</output>
+                  </div>
                 )}
                 {p.id === 'ecg' && (
                   <div class="rate">
@@ -460,6 +453,9 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
         draw();
       }
 
+      const breathWord = document.querySelector('.breath')!;
+      const onBreath = (inward: boolean) => (breathWord.textContent = inward ? 'Inhale' : 'Exhale');
+
       // Work: the drawing stays put and becomes each project as it scrolls past. Loaded only when it is close.
       const work = document.querySelector<HTMLElement>('.split .view')!;
       let working: ReturnType<typeof mount> | undefined;
@@ -467,7 +463,7 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
       new IntersectionObserver((entries, o) => {
         if (!entries.some((e) => e.isIntersecting)) return;
         o.disconnect();
-        working = mount(work, { first: at, onBeat, onState });
+        working = mount(work, { first: at, onBeat, onBreath, onState });
         working.show(at);
         working.scene.then((s) => s?.setRhythm(rhythm));
       }, { rootMargin: '500px' }).observe(document.querySelector('.split')!);
@@ -499,17 +495,18 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
       }, { rootMargin: '500px' }).observe(mind);
 
       const radios = (name: string) => [...document.querySelectorAll<HTMLInputElement>(`[name=${name}]`)];
-      for (const [name, shape] of [['part', 'breast-imaging'], ['side', 'coaching-app']] as const)
-        for (const radio of radios(name)) radio.addEventListener('change', async () => (await working?.scene)?.light(shape, Number(radio.value)));
-      for (const [name, shape] of [['view', 'breast-imaging'], ['sent', 'outreach']] as const)
-        for (const radio of radios(name))
-          radio.addEventListener('change', async () => {
-            await working?.show(shape);
-            (await working?.scene)?.state(Number(radio.value));
-          });
-      const tally = document.querySelector('.tally')!;
-      for (const radio of radios('sent'))
-        radio.addEventListener('change', () => (tally.textContent = radio.value === '1' ? '36 arrive. 64 stop at the email failure.' : 'All 100 should arrive.'));
+      for (const radio of radios('part'))
+        radio.addEventListener('change', async () => (await working?.scene)?.light('breast-imaging', Number(radio.value)));
+      for (const radio of radios('view'))
+        radio.addEventListener('change', async () => {
+          await working?.show('breast-imaging');
+          (await working?.scene)?.state(Number(radio.value));
+        });
+      const breaths = document.querySelector<HTMLInputElement>('#breaths')!;
+      breaths.addEventListener('input', async () => {
+        breaths.nextElementSibling!.textContent = `${breaths.value} breaths a minute`;
+        (await working?.scene)?.breathe(Number(breaths.value));
+      });
 
       // Each project's slider moves its drawing between two states. The drawing plays it once by itself first.
       const sliders = new Map([...document.querySelectorAll<HTMLInputElement>('[data-state]')].map((s) => [s.dataset.state, s]));

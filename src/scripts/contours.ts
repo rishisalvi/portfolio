@@ -21,6 +21,8 @@ type Spec = {
   parts?: boolean;
   /** Areas that can be lit one at a time. */
   spots?: number[][];
+  /** How strongly the lines take a tissue color, 0 to 1. */
+  tint?: number;
 };
 const specs = data.shapes as Record<ShapeName, Spec>;
 
@@ -101,7 +103,7 @@ const shared = /* glsl */ `
 const lineVertex = /* glsl */ `
   ${shared}
   uniform vec2 uSize;
-  uniform float uWidth, uRound;
+  uniform float uWidth, uRound, uTint;
   uniform int uStep;
   out float vLight;
   flat out int vPoint;
@@ -120,6 +122,11 @@ const lineVertex = /* glsl */ `
     vec3 outward = normalize(mat3(modelViewMatrix) * vec3(along.z, 0.0, -along.x) + 1e-6);
     float lit = max(dot(outward, normalize(vec3(-0.62, 0.25, 0.75))), 0.0);
     vLight = mix(1.0, 0.42 + 0.58 * pow(lit, 0.7), uRound);
+    // Lines darken where they dip into a groove and brighten on a fold.
+    vec3 here = texelFetch(uTo, ivec2(pt, loop), 0).xyz;
+    vec3 sides = texelFetch(uTo, ivec2((pt + 3) % ${points}, loop), 0).xyz + texelFetch(uTo, ivec2((pt + ${points - 3}) % ${points}, loop), 0).xyz;
+    float dip = dot(normalize(vec3(along.z, 0.0, -along.x) + 1e-6), sides * 0.5 - here);
+    vLight *= 1.0 + uTint * (0.22 * smoothstep(0.0, 0.03, -dip) - 0.78 * smoothstep(0.0, 0.022, dip));
 
     vec2 dir = (far.xy / far.w - near.xy / near.w) * uSize;
     dir = length(dir) > 1e-4 ? normalize(dir) : vec2(1.0, 0.0);
@@ -130,7 +137,7 @@ const lineVertex = /* glsl */ `
 `;
 const lineFragment = /* glsl */ `
   precision highp float;
-  uniform float uHeatOn, uScan, uDistance, uDots, uCut;
+  uniform float uTint, uHeatOn, uScan, uDistance, uDots, uCut;
   in float vLight;
   in float vX;
   in float vTouch;
@@ -150,10 +157,12 @@ const lineFragment = /* glsl */ `
     if (vY < uScan) discard;
     if (uDots > 0.5 && vX > uCut && vPoint % 2 == 1) discard;
     float far = smoothstep(0.1, 1.3, -vDepth - uDistance);
-    // Light side bone, shaded side violet.
-    vec3 c = mix(dark, mix(shade, bone, smoothstep(0.4, 0.85, vLight)), vLight * (1.0 - far * 0.45) * (1.0 - uHeatOn * 0.28));
+    // Light side bone, shaded side violet. Tissue runs from violet at the bottom to rose at the top.
+    vec3 tissue = mix(vec3(0.60, 0.47, 1.0), vec3(1.0, 0.56, 0.66), smoothstep(-0.75, 0.7, vY));
+    vec3 lit = mix(mix(shade, bone, smoothstep(0.4, 0.85, vLight)), mix(tissue, bone, 0.3 * smoothstep(0.7, 1.0, vLight)), uTint);
+    vec3 c = mix(dark, lit, vLight * (1.0 - far * 0.45) * (1.0 - uHeatOn * mix(0.28, 0.1, uTint)));
     float heat = uDots > 0.5 ? 0.75 * smoothstep(uCut - 0.05, uCut + 0.9, vX) : vHeat;
-    c = mix(c, ramp(heat), uHeatOn * smoothstep(0.02, 0.14, heat));
+    c = mix(c, ramp(heat) * mix(1.0, clamp(vLight * 1.15, 0.3, 1.0), uTint), uHeatOn * smoothstep(0.02, 0.14, heat));
     c = mix(c, ramp(vTouch), smoothstep(0.12, 0.5, vTouch));
     float pass = 1.0 - (vY - uScan) / 0.45;
     if (pass > 0.0) c = mix(c, ramp(pass), smoothstep(0.0, 0.2, pass));
@@ -194,10 +203,13 @@ const airFragment = /* glsl */ `
     float alpha = body * ends * smoothstep(0.03, 0.45, abs(uFlow)) * uShow * (1.0 - vSide * vSide * 0.6);
     // Every path shares the windpipe, so show fewer of them there.
     if (vAlong < 0.42 && fract(vRandom * 7.0) > 0.4) discard;
-    if (alpha < 0.02) discard;
+    // The airways themselves stay faintly visible between breaths.
+    float tree = 0.13 * ends * uShow * mix(0.15, 1.0, smoothstep(0.4, 0.52, vAlong));
+    if (max(alpha, tree) < 0.02) discard;
     // Fresh air is pale yellow. Used air leaves red and violet.
     vec3 used = mix(vec3(0.820, 0.286, 0.357), vec3(0.62, 0.36, 0.82), vAlong);
-    gl_FragColor = vec4(uFlow > 0.0 ? vec3(0.984, 0.906, 0.631) : used, alpha);
+    vec3 moving = uFlow > 0.0 ? vec3(0.984, 0.906, 0.631) : used;
+    gl_FragColor = vec4(mix(vec3(0.976, 0.627, 0.322), moving, smoothstep(0.0, 0.3, alpha)), max(alpha, tree));
   }
 `;
 const fillFragment = /* glsl */ `
@@ -308,7 +320,7 @@ export async function start(stage: HTMLElement, { first, onBeat, onBreath, onSta
 
   const uniforms = {
     uFrom: { value: to.texture }, uTo: { value: to.texture }, uSecond: { value: second.texture },
-    uMix: { value: 1 }, uState: { value: 0 }, uSettles: { value: 1 }, uAspect: { value: 1 }, uCut: { value: 0 }, uFib: { value: 0 }, uClock: { value: 0 }, uFlow: { value: 0 }, uShow: { value: 0 }, uPart: { value: -1 },
+    uMix: { value: 1 }, uState: { value: 0 }, uSettles: { value: 1 }, uAspect: { value: 1 }, uCut: { value: 0 }, uFib: { value: 0 }, uClock: { value: 0 }, uFlow: { value: 0 }, uTint: { value: specs[shown].tint ?? 0 }, uShow: { value: 0 }, uPart: { value: -1 },
     uPointer: { value: new Vector3() }, uPulse: { value: new Vector3(0, 0, 9) }, uHeart: { value: shown === 'ecg' ? 1 : 0 },
     uBeat: { value: new Vector2() }, uWave: { value: 0 }, uWaveOn: { value: 0 },
     uSpot: { value: new Vector4(0, 0, 0, 1) }, uStretch: { value: new Vector3(1, 1, 1) },
@@ -439,6 +451,7 @@ export async function start(stage: HTMLElement, { first, onBeat, onBreath, onSta
     spot.set(spot.x + (spotGoal.x - spot.x) * settle, spot.y + (spotGoal.y - spot.y) * settle, spot.z + (spotGoal.z - spot.z) * settle, spot.w);
     uniforms.uHeart.value += ((shown === 'ecg' ? 1 : 0) - uniforms.uHeart.value) * settle;
     uniforms.uRound.value += ((spec.flat ? 0 : 1) - uniforms.uRound.value) * settle;
+    uniforms.uTint.value += ((spec.tint ?? 0) - uniforms.uTint.value) * settle;
     uniforms.uDots.value = spec.dotted && sinceMorph > MORPH / 2 ? 1 : 0;
     if (spec.breathes) {
       if (!paused && sinceMorph > MORPH) breath = (breath + (dt * breaths) / 60) % 1;

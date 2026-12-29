@@ -41,9 +41,9 @@
     "chest-x-rays": {
       "file": "chest-x-rays",
       "heat": [
-        0.525,
-        -0.328,
-        0.488
+        0.578,
+        -0.379,
+        0.526
       ],
       "radius": 0.55,
       "stretch": [
@@ -56,14 +56,15 @@
       "flat": false,
       "second": "chest-x-rays-2",
       "rest": 1,
-      "breathes": true
+      "breathes": true,
+      "tint": 0.8
     },
     "synthetic-x-rays": {
       "file": "chest-x-rays",
       "heat": [
-        0.525,
-        -0.328,
-        0.488
+        0.578,
+        -0.379,
+        0.526
       ],
       "radius": 0.55,
       "stretch": [
@@ -137,11 +138,11 @@
     "brain": {
       "file": "brain",
       "heat": [
-        0.656,
-        0.321,
-        0.682
+        0.606,
+        0.339,
+        0.669
       ],
-      "radius": 0.5,
+      "radius": 0.45,
       "stretch": [
         1,
         1,
@@ -150,6 +151,7 @@
       "tilt": 10,
       "yaw": -1.0,
       "flat": false,
+      "tint": 0.8,
       "spots": [
         [
           0.5,

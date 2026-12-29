@@ -13,6 +13,9 @@ const projects = await Promise.all(
 const tones = ['violet', 'rose', 'amber', 'hot'];
 const tone = (i: number) => `--tone: var(--${tones[i % tones.length]})`;
 
+/** Marks the **key figures** in a sentence so they can take a color. */
+const mark = (text: string) => text.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+
 const description = "Medicine shouldn't have to wait for something to go wrong. Rishi Salvi uses machine learning to help catch disease earlier.";
 
 const contact = [
@@ -26,52 +29,56 @@ const papers = [
   {
     title: 'An Explainable CNN-BiGRU Model for Arrhythmia Classification from ECG Signals',
     pages: '316–319', short: 'AIxSET 2024',
-    finding: 'A nine-layer network that tells five heart rhythms apart, built from 1,700 recordings of each. It reached 94.44% accuracy, and it highlights the parts of the signal behind every answer so that a person can check its reasoning.',
+    finding: 'A nine-layer network that tells **five heart rhythms** apart, built from 1,700 recordings of each. It reached **94.44% accuracy**, and it highlights the parts of the signal behind every answer so that a person can check its reasoning.',
     href: 'https://ieeexplore.ieee.org/abstract/document/10771053',
+    tone: tone(3),
   },
   {
     title: 'Detecting Sinus Bradycardia From ECG Signals Using Signal Processing and Machine Learning',
     pages: '44–51', short: 'IEEE AIMHC 2024',
-    finding: 'Six models look for a heart rate that stays too slow, using 18 features of the ECG, including how much the gap between beats varies. The best one reached 98% accuracy in 10-fold cross-validation on 50 patients.',
+    finding: 'Six models look for a heart rate that stays too slow, using **18 features** of the ECG, including how much the gap between beats varies. The best one reached **98% accuracy** in 10-fold cross-validation on 50 patients.',
     href: 'https://ieeexplore.ieee.org/abstract/document/10504361',
+    tone: tone(1),
   },
 ];
 
 const posters = [
   {
     title: 'Synthetic data versus augmented data for classifying X-rays and patient records',
-    finding: 'Medical datasets are often small and lopsided. I generated 20,000 chest X-rays to fill the gaps, then compared them with real and augmented data. Generated scans came out ahead on at least one measure in six of eight tests.',
+    finding: 'Medical datasets are often small and lopsided. I generated **20,000 chest X‑rays** to fill the gaps, then compared them with real and augmented data. Generated scans came out ahead on at least one measure in **six of eight tests**.',
     award: 'Synopsys Championship 2026, 1st Award. California Science and Engineering Fair qualifier.',
     file: 'files/synthetic-data-poster-2026',
+    tone: tone(2),
   },
   {
     title: 'Countering antibiotic resistance with protein analysis and virtual drug screening',
-    finding: 'A search that starts with 100,000 protein entries and ends with one promising drug match, in under 10 hours of computing. In simulation, that match bound more tightly than levofloxacin, ciprofloxacin, and azithromycin.',
+    finding: 'A search that starts with **100,000 protein entries** and ends with one promising drug match, in **under 10 hours** of computing. In simulation, that match bound more tightly than levofloxacin, ciprofloxacin, and azithromycin.',
     award: 'Synopsys Championship 2025, Honorable Mention.',
     file: 'files/antibiotic-resistance-poster-2025',
+    tone: tone(0),
   },
 ];
 
 const experience = [
   {
     dates: 'Sep 2026 – Present', role: 'Startup Analyst', place: 'Phoenix Consulting Group, UC Berkeley', id: 'outreach',
-    did: 'Consulting for CareHive. I analyzed 921K+ member claims, found the email failure blocking 64% of outreach, and helped design a bilingual pilot for 102K+ members.',
+    did: 'Consulting for CareHive. I analyzed **921K+ member claims**, found the email failure blocking **64% of outreach**, and helped design a bilingual pilot for 102K+ members.',
   },
   {
     dates: 'Apr 2024 – Present', role: 'Student Researcher', place: 'Gevaert Lab, Stanford University', id: 'breast-imaging',
-    did: 'I curated 800+ masks, trained a model on them, and used it to outline 676K+ mammograms for breast cancer research across the lab.',
+    did: 'I curated **800+ masks**, trained a model on them, and used it to outline **676K+ mammograms** for breast cancer research across the lab.',
   },
   {
     dates: 'Jun 2025', role: 'Summer Research Intern', place: 'Stanford AIMI', id: 'chest-x-rays',
-    did: 'One of 48 interns chosen from 1,500+ applicants. I built one model that decides whether an X-ray shows pneumonia, and another that points to where it is.',
+    did: 'One of **48 interns** chosen from **1,500+ applicants**. I built one model that decides whether an X-ray shows pneumonia, and another that points to where it is.',
   },
   {
     dates: 'Feb 2025 – Jun 2025', role: 'Software Engineer Intern', place: 'Respiris', id: 'coaching-app',
-    did: 'I built full-stack features for a career coaching app, working directly with the founder and the coaches who would use them.',
+    did: 'I built **full-stack features** for a career coaching app, working directly with the founder and the coaches who would use them.',
   },
   {
     dates: 'Apr 2024 – May 2025', role: 'Student Researcher', place: 'Sean Wu Lab, Stanford University', id: 'heart-cells',
-    did: 'I studied how single heart cells group together in hypoplastic left heart syndrome, and researched 100+ genes that may be linked to it.',
+    did: 'I studied how single heart cells group together in hypoplastic left heart syndrome, and researched **100+ genes** that may be linked to it.',
   },
 ];
 const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
@@ -197,17 +204,17 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
         <h2 class="title" id="papers-title">Papers and posters</h2>
         <ul class="papers">
           {papers.map((p) => (
-            <li>
+            <li style={p.tone}>
               <h3><a href={p.href}>{p.title}</a></h3>
-              <p>{p.finding}</p>
+              <p set:html={mark(p.finding)} />
               <p class="meta">{p.short}, pages {p.pages}. Sole author.</p>
             </li>
           ))}
           {posters.map((p) => (
-            <li>
+            <li style={p.tone}>
               <a href={`${p.file}.pdf`} tabindex="-1" aria-hidden="true"><img src={`${p.file}.webp`} alt="" loading="lazy" /></a>
               <h3><a href={`${p.file}.pdf`}>{p.title}</a></h3>
-              <p>{p.finding}</p>
+              <p set:html={mark(p.finding)} />
               <p class="meta">{p.award}</p>
             </li>
           ))}
@@ -222,8 +229,8 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
               <span class="meta">{e.dates}</span>
               <div>
                 <h3>{e.role}</h3>
-                <p>{e.place}</p>
-                <p class="did">{e.did}</p>
+                <p class="place">{e.place}</p>
+                <p class="did" set:html={mark(e.did)} />
               </div>
               <a href={`#${e.id}`}>{name(e.id)}</a>
             </li>
@@ -270,33 +277,39 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
         </div>
         <div class="facts">
           <div>
+            <div style={tone(0)}>
             <h3>My path so far</h3>
             <p>
               I started in high school in Cupertino, where I wrote two papers on reading ECGs and joined two research labs at Stanford. After a
               summer at Stanford AIMI, I came to UC Berkeley to study Bioengineering and EECS. I still work with the Gevaert Lab.
             </p>
-            <p>B.S. expected May 2029. GPA 4.0/4.0.</p>
+            <p>B.S. expected May 2029. <b>GPA 4.0/4.0.</b></p>
+            </div>
+            <div style={tone(1)}>
             <h3>Outside the lab</h3>
             <p>
-              I hold a 1st Dan Black Belt in Taekwondo. I have also competed in Math, where I qualified for the AIME, and in Speech and Debate,
+              I hold a <b>1st Dan Black Belt in Taekwondo</b>. I have also competed in Math, where I qualified for the AIME, and in Speech and Debate,
               where I reached the semifinals of the John Lewis SVUDL Invitational.
             </p>
+            </div>
+            <div style={tone(2)}>
             <h3>Tools I use</h3>
             <p>
-              Python, Java, C++, R, SQL, and Gleam for code. PyTorch, TensorFlow, and SegFormer for models. ITK-SNAP, LabelMe, and QuPath for
-              images. Seurat, AutoDock Vina, and DeepPurpose for biology. React for the web.
+              Python, Java, C++, R, SQL, and Gleam for <b>code</b>. PyTorch, TensorFlow, and SegFormer for <b>models</b>. ITK-SNAP, LabelMe, and QuPath for{' '}
+              <b>images</b>. Seurat, AutoDock Vina, and DeepPurpose for <b>biology</b>. React for the <b>web</b>.
             </p>
+            </div>
           </div>
           <dl>
-            <dt>1st Award, Synopsys Championship</dt>
+            <dt style={tone(2)}>1st Award, Synopsys Championship</dt>
             <dd>2026, Biological Science and Engineering. For the generated X-rays, which also qualified for the California Science and Engineering Fair.</dd>
-            <dt>Honorable Mention, Synopsys Championship</dt>
+            <dt style={tone(0)}>Honorable Mention, Synopsys Championship</dt>
             <dd>2025, Biological Science and Engineering. For the search for drugs against resistant E.&nbsp;coli.</dd>
-            <dt>AIME Qualifier</dt>
+            <dt style={tone(1)}>AIME Qualifier</dt>
             <dd>The American Invitational Mathematics Examination, open to top scorers on the AMC.</dd>
-            <dt>Math Kangaroo, 13th and 14th in the Nation</dt>
+            <dt style={tone(3)}>Math Kangaroo, 13th and 14th in the Nation</dt>
             <dd>An international math contest for students in grades 1 to 12.</dd>
-            <dt>Speech and Debate, SVUDL</dt>
+            <dt style={tone(1)}>Speech and Debate, SVUDL</dt>
             <dd>John Lewis Invitational Semifinalist, and 6th Place Finalist at Ryan Mills.</dd>
           </dl>
         </div>

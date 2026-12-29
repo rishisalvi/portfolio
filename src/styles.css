@@ -94,13 +94,20 @@ input:focus-visible { outline-offset: -5px; }
 /* Papers, experience, about */
 .block { padding-top: 6rem; }
 .block .title { margin-bottom: 2.25rem; }
-.papers { display: grid; gap: 3rem 4rem; }
+#papers .title { color: var(--rose); }
+#experience .title { color: var(--amber); }
+#about .title { color: var(--violet); }
+b { font-weight: 700; color: var(--tone); }
+.papers { display: grid; gap: 1.5rem; }
+.papers li { padding: 1.5rem 1.25rem 1.25rem; background: color-mix(in oklab, var(--tone) 11%, var(--dark)); border-top: 3px solid var(--tone); }
 .papers h3 { font-size: 1.375rem; line-height: 1.25; font-weight: 700; margin-bottom: 0.75rem; text-wrap: balance; }
 .papers h3 a { text-decoration: none; }
+.papers h3 a:hover { color: var(--tone); }
 .papers h3 a:hover { text-decoration: underline; }
 .papers p { margin-bottom: 0.6rem; }
 .papers img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: top; margin-bottom: 1.1rem; }
-.roles li { display: grid; gap: 0.2rem; padding: 1.1rem 0; border-top: 1px solid var(--rule); }
+.roles li { display: grid; gap: 0.2rem; padding: 1.1rem 0; border-top: 1px solid color-mix(in oklab, var(--tone) 45%, var(--dark)); }
+.place { color: var(--tone); font-weight: 600; }
 .roles h3, .facts h3, .ideas h3 { font-size: 1.25rem; font-weight: 700; line-height: 1.25; margin-bottom: 0.25rem; }
 .did { color: var(--quiet); max-width: 38em; margin-top: 0.5rem; text-wrap: pretty; }
 .mind { margin-bottom: 5rem; }
@@ -111,15 +118,17 @@ input:focus-visible { outline-offset: -5px; }
 .ideas li.on { border-color: var(--tone); }
 .ideas h3 { color: var(--tone); }
 .ideas p { text-wrap: pretty; }
-.facts h3:not(:first-child) { margin-top: 2rem; }
+.facts h3 { color: var(--tone); }
+.facts div + div { margin-top: 2rem; }
+.ideas a { text-decoration-color: var(--tone); }
 .roles a { color: var(--tone); justify-self: start; padding: 0.4rem 0; font-weight: 600; }
 .lead { font-size: clamp(1.5rem, 3vw, 2.75rem); line-height: 1.22; font-weight: 600; letter-spacing: -0.015em; max-width: 26em; margin-bottom: 3rem; text-wrap: pretty; }
 .facts { display: grid; gap: 2.25rem; }
-dt { font-weight: 700; margin-top: 1.1rem; }
+dt { font-weight: 700; margin-top: 1.1rem; color: var(--tone); }
 dt:first-child { margin-top: 0; }
 dd { margin: 0.25rem 0 0; color: var(--quiet); }
-footer { margin-top: 6rem; padding: 2rem var(--edge) 2.5rem; border-top: 1px solid var(--rule); }
-.mail { font-size: clamp(1.375rem, 4vw, 3rem); font-weight: 800; font-stretch: 125%; letter-spacing: -0.02em; line-height: 1.2; }
+footer { margin-top: 6rem; padding: 3rem var(--edge) 3rem; background: #2a1b4e; }
+.mail { color: var(--hot); font-size: clamp(1.375rem, 4vw, 3rem); font-weight: 800; font-stretch: 125%; letter-spacing: -0.02em; line-height: 1.2; }
 footer .lead { font-size: 1.25rem; font-weight: 400; letter-spacing: 0; margin-bottom: 1rem; }
 footer .contact { justify-content: flex-start; margin-top: 0.75rem; }
 
@@ -153,6 +162,7 @@ footer .contact { justify-content: flex-start; margin-top: 0.75rem; }
   .mind .view { grid-area: 1 / 2 / 3 / 3; display: grid; grid-template-rows: 1fr auto; }
   .mind .stage { height: auto; min-height: 32rem; min-width: 0; }
   .mind .controls { justify-content: center; margin: 0; }
+  .papers li { padding: 2rem 2rem 1.5rem; }
   .roles li { padding: 1.75rem 0; column-gap: 2vw; grid-template-columns: 12rem 1fr 11rem; align-items: baseline; }
   .facts { grid-template-columns: 1.25fr 1fr; gap: 6vw; }
 }

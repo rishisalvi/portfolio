@@ -1,5 +1,5 @@
 {
-  "version": "28b8956c",
+  "version": "75e3b0e6",
   "levels": 100,
   "strands": 4,
   "points": 160,
@@ -20,7 +20,17 @@
       "tilt": 13,
       "yaw": 0.12,
       "flat": false,
-      "tint": 0.6
+      "tint": 0.6,
+      "apex": [
+        0.698,
+        -0.913,
+        0.354
+      ],
+      "valves": [
+        -0.214,
+        -0.326,
+        0.068
+      ]
     },
     "breast-imaging": {
       "file": "breast-imaging",

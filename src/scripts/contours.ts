@@ -3,7 +3,7 @@ import {
   PerspectiveCamera, RGBAFormat, Scene, ShaderMaterial, ShapeUtils, Vector2, Vector3, Vector4, WebGLRenderer,
 } from 'three';
 import data from '../shapes.json';
-import { nextCycle, squeeze, trace, type Rhythm } from './ecg';
+import { nextCycle, recovery, squeeze, trace, type Rhythm } from './ecg';
 
 export type ShapeName = keyof typeof data.shapes;
 
@@ -36,10 +36,13 @@ const shared = /* glsl */ `
   precision highp float;
   precision highp sampler2D;
   uniform sampler2D uFrom, uTo, uSecond;
+  uniform sampler2D uParts; // beat.bin, from slice.py: atrium, artery, vein, delay
   uniform float uPart; // -1 for shapes without parts
   uniform float uMix, uState, uSettles, uHeart, uWave, uWaveOn, uAspect, uFib, uClock;
   uniform vec3 uPulse; // screen position and age in seconds
-  uniform vec2 uBeat; // ventricles, atria
+  uniform vec4 uBeat; // ventricles, right atrium, left atrium, arteries
+  uniform vec3 uApex, uValves;
+  uniform float uRecover;
   uniform vec4 uSpot; // heat centre and radius, in the target shape
   uniform vec3 uStretch;
   uniform float uRound, uTint, uStrips;
@@ -48,19 +51,46 @@ const shared = /* glsl */ `
   out float vDepth;
   out float vTouch;
 
-  // The heart's electrical wave: sinoatrial node, across the atria, a pause, then out from the septum.
-  float activation(vec3 p) {
-    // The vessels on top move with the atria they join, so the beat has no seam.
-    float ventricle = smoothstep(-0.1, 0.12, p.x + 0.2 - p.y * 0.6) * smoothstep(0.6, 0.35, p.y);
-    vec3 node = vec3(-0.05, 0.1, 0.0), apex = vec3(0.45, -0.95, 0.15);
-    float along = clamp(dot(p - node, apex - node) / dot(apex - node, apex - node), 0.0, 1.0);
-    float reach = distance(p, mix(node, apex, along));
-    float start = mix(0.02 + 0.09 * distance(p, uSpot.xyz), 0.17 + 0.07 * (1.0 - along) + 0.08 * reach, ventricle);
+  // Which part of the heart a point is on, as shares: atrium, artery, vein, ventricle.
+  vec4 partOf(vec4 info) { return vec4(info.xyz, max(0.0, 1.0 - info.x - info.y - info.z)); }
+
+  // The heart's electrical wave. It starts at the sinoatrial node, crosses the right atrium to the left, waits at the
+  // atrioventricular node, then breaks out on the front of the right ventricle and ends at the back of the left.
+  // Muscle flares as the wave arrives, stays lit while it is active, and goes dark as it recovers.
+  float activation(vec3 p, vec4 info) {
+    vec4 part = partOf(info);
+    float delay = info.w * 0.255;
+    float upper = uWave - 0.01 - delay, lower = uWave - 0.165 - delay;
+    float atria = smoothstep(-0.012, 0.004, upper) * (0.36 + 0.6 * exp(-max(upper, 0.0) / 0.06)) * smoothstep(0.27, 0.13, upper);
+    float ventricles = smoothstep(-0.012, 0.004, lower) * (0.4 + 0.56 * exp(-max(lower, 0.0) / 0.07)) * smoothstep(uRecover + 0.05, uRecover - 0.06, uWave);
     // In fibrillation small waves wander over the atria and never line up.
     float wander = sin(p.x * 14.0 + uClock * 9.0) * sin(p.y * 17.0 - uClock * 7.0) * sin(p.z * 15.0 + uClock * 11.0);
-    if (uFib > 0.5 && ventricle < 0.5) return smoothstep(0.05, 0.5, wander) * 0.8;
-    float since = uWave - start;
-    return smoothstep(-0.025, 0.0, since) * exp(-max(since, 0.0) / 0.13);
+    atria = mix(atria, smoothstep(0.05, 0.5, wander) * 0.8, uFib);
+    // Arteries carry no signal. They light with the push of blood that climbs them from the valves.
+    float pushed = uBeat.w * smoothstep(-0.01, 0.03, uWave - 0.25 - delay) * 0.5;
+    // Atrial muscle reaches a little way up the great veins, so the signal fades out along them.
+    return part.x * atria + part.z * atria * smoothstep(0.125, 0.03, delay) + part.y * pushed + part.w * ventricles;
+  }
+
+  // The squeeze. The apex stays put while the valves are pulled down towards it, which narrows and wrings the
+  // ventricles, stretches the atria, and leaves the vessels hanging from above.
+  vec3 beating(vec3 p, vec3 outward, vec4 info) {
+    vec4 part = partOf(info);
+    vec3 axis = uApex - uValves;
+    float far = length(axis);
+    axis /= far;
+    float up = dot(uApex - p, axis) / far; // 0 at the apex, 1 at the valves
+    float pulled = smoothstep(0.0, 1.0, up) * smoothstep(2.1, 1.0, up);
+    vec3 middle = uApex - axis * up * far, out_ = p - middle;
+    // Seen from the apex, the apex turns anticlockwise and the base the other way.
+    float turn = uBeat.x * mix(0.15, -0.07, smoothstep(0.0, 1.0, up)) * smoothstep(1.8, 1.0, up);
+    out_ = out_ * cos(turn) + cross(axis, out_) * sin(turn);
+    out_ *= 1.0 - part.w * uBeat.x * 0.075;
+    vec3 q = middle + out_ + axis * pulled * uBeat.x * 0.12;
+    float atria = mix(uBeat.y, uBeat.z, smoothstep(0.03, 0.07, info.w * 0.255));
+    q -= outward * (part.x * atria * 0.03 - part.y * uBeat.w * 0.016);
+    q += uFib * part.x * 0.009 * sin(uClock * vec3(41.0, 53.0, 47.0) + p.yzx * 19.0);
+    return mix(p, q, uHeart);
   }
 
   vec4 place(int loop, int pt) {
@@ -72,15 +102,14 @@ const shared = /* glsl */ `
     // Upper lines leave first, so the change runs down the stack.
     float t = clamp(uMix * 1.35 - float(loop) / ${LOOPS}.0 * 0.35, 0.0, 1.0);
     vec3 p = mix(a, b, t * t * (3.0 - 2.0 * t));
-    float ventricle = smoothstep(0.15, -0.45, p.y);
-    float atrium = smoothstep(-0.1, 0.1, p.y);
-    float squeeze = uHeart * (ventricle * uBeat.x * 0.075 + atrium * uBeat.y * 0.06);
-    p.xz *= 1.0 - squeeze;
-    p += uHeart * uFib * atrium * 0.011 * sin(uClock * vec3(41.0, 53.0, 47.0) + p.yzx * 19.0);
-    p.y += uHeart * ventricle * uBeat.x * 0.035;
+    vec4 info = texelFetch(uParts, ivec2(pt, loop), 0);
+    if (uHeart > 0.001) {
+      vec3 side = texelFetch(uTo, ivec2((pt + 4) % ${points}, loop), 0).xyz - texelFetch(uTo, ivec2((pt + ${points - 4}) % ${points}, loop), 0).xyz;
+      p = beating(p, normalize(vec3(side.z, 0.0, -side.x) + 1e-7), info);
+    }
     float spot = 1.0 - smoothstep(0.0, uSpot.w, length((heated - uSpot.xyz) * uStretch));
     spot *= mix(1.0 - uState, 1.0, uSettles);
-    vHeat = mix(spot, activation(b), uWaveOn);
+    vHeat = mix(spot, activation(b, info), uWaveOn);
     if (uPart > -0.5) {
       float strand = float(loop % ${strands});
       bool lit = abs(strand - uPart) < 0.6; // halfway between two strands lights both
@@ -300,6 +329,18 @@ export function preload(name: ShapeName) {
   for (const f of [specs[name].file, specs[name].second]) if (f) file(f).catch(() => {}); // show() reports a failure
 }
 
+let partsFile: Promise<Uint8Array> | undefined;
+/** Which chamber or vessel each point of the heart is on, and when the beat gets there. */
+async function heartParts() {
+  const bytes = await (partsFile ??= fetch(`shapes/beat.bin?v=${data.version}`).then(async (response) => {
+    if (!response.ok) throw new Error(`beat: ${response.status}`);
+    return new Uint8Array(await response.arrayBuffer());
+  }).catch((e) => { partsFile = undefined; throw e; }));
+  const texture = new DataTexture(bytes, points, LOOPS, RGBAFormat);
+  texture.needsUpdate = true;
+  return texture;
+}
+
 const AIR_STEPS = 48;
 let airFile: Promise<BufferGeometry> | undefined;
 /** Ribbons along every path of air, in both breath states. */
@@ -358,7 +399,9 @@ export async function start(stage: HTMLElement, { first, onBeat, onBreath, onSta
   let shown: ShapeName = first ?? 'ecg';
   let current = first; // undefined is the heart at rest
   let wanted = first;
-  let [to, second] = await Promise.all([get(specs[shown].file), get(specs[shown].second ?? specs[shown].file)]);
+  const heart = heartParts();
+  let [to, second] = await Promise.all([get(specs[shown].file), get(specs[shown].second ?? specs[shown].file), heart]);
+  const parts = await heart;
   let from = to;
   let frozen: DataTexture | undefined;
 
@@ -366,7 +409,8 @@ export async function start(stage: HTMLElement, { first, onBeat, onBreath, onSta
     uFrom: { value: to.texture }, uTo: { value: to.texture }, uSecond: { value: second.texture },
     uMix: { value: 1 }, uState: { value: 0 }, uSettles: { value: 1 }, uAspect: { value: 1 }, uFib: { value: 0 }, uClock: { value: 0 }, uFlow: { value: 0 }, uTint: { value: specs[shown].tint ?? 0 }, uShow: { value: 0 }, uPart: { value: -1 },
     uStrips: { value: 0 }, uPulse: { value: new Vector3(0, 0, 9) }, uHeart: { value: shown === 'ecg' ? 1 : 0 },
-    uBeat: { value: new Vector2() }, uWave: { value: 0 }, uWaveOn: { value: 0 },
+    uBeat: { value: new Vector4() }, uParts: { value: parts }, uRecover: { value: 0 },
+    uApex: { value: new Vector3().fromArray(data.shapes.ecg.apex) }, uValves: { value: new Vector3().fromArray(data.shapes.ecg.valves) }, uWave: { value: 0 }, uWaveOn: { value: 0 },
     uSpot: { value: new Vector4(0, 0, 0, 1) }, uStretch: { value: new Vector3(1, 1, 1) },
     uHeatOn: { value: 0 }, uScan: { value: 1.6 }, uDots: { value: 0 }, uRound: { value: 1 },
     uSize: { value: new Vector2(1, 1) }, uWidth: { value: 1.4 }, uStep: { value: 1 }, uDistance: { value: 1 },
@@ -534,9 +578,12 @@ export async function start(stage: HTMLElement, { first, onBeat, onBreath, onSta
     uniforms.uWave.value = beat;
     uniforms.uClock.value = clock;
     uniforms.uFib.value = rhythm === 'fibrillation' ? 1 : 0;
-    const [ventricles, atria] = squeeze(beat, cycle, rhythm);
+    const { ventricles, right, left, arteries } = squeeze(beat, cycle, rhythm);
+    uniforms.uRecover.value = recovery(cycle);
     // A short gap leaves less time to fill, so the next squeeze is weaker.
-    uniforms.uBeat.value.set(ventricles * Math.min(1.25, Math.max(0.6, lastCycle / 0.7)), atria);
+    const filled = Math.min(1.25, Math.max(0.6, lastCycle / 0.7));
+    // The atria top up the ventricles, which swell a little just before they squeeze.
+    uniforms.uBeat.value.set((ventricles - 0.12 * left) * filled, right, left, arteries * filled);
     onBeat?.((ago) => (ago <= beat ? trace(beat - ago, cycle, rhythm, clock - ago) : trace(lastCycle + beat - ago, lastCycle, rhythm, clock - ago)), paused ? 0 : dt);
 
     // At rest the heart turns all the way round. A chosen shape faces forward and only sways, so it stays readable.

@@ -26,10 +26,24 @@ test('every beat peaks at R and the squeeze ends before the next beat', () => {
       const samples = Array.from({ length: 400 }, (_, i) => (i / 400) * cycle);
       const peak = samples.reduce((a, b) => (trace(b, cycle, rhythm, b) > trace(a, cycle, rhythm, a) ? b : a));
       assert.ok(Math.abs(peak - 0.2) < 0.01, `${rhythm} R at ${peak}`);
-      assert.equal(squeeze(cycle, cycle, rhythm)[0], 0, `${rhythm} ${cycle}`);
+      assert.equal(squeeze(cycle, cycle, rhythm).ventricles, 0, `${rhythm} ${cycle}`);
+      assert.ok(squeeze(cycle, cycle, rhythm).arteries < 1e-9, `${rhythm} ${cycle}`);
     }
 });
 
 test('fibrillation has no organised atrial squeeze', () => {
-  for (let t = 0; t < 0.5; t += 0.01) assert.equal(squeeze(t, 0.6, 'fibrillation')[1], 0);
+  for (let t = 0; t < 0.5; t += 0.01) {
+    const { right, left } = squeeze(t, 0.6, 'fibrillation');
+    assert.equal(right + left, 0);
+  }
+});
+
+test('chambers start in order: right atrium, left atrium, ventricles, then the arteries fill', () => {
+  const starts = (part: 'right' | 'left' | 'ventricles' | 'arteries') => {
+    let t = 0;
+    while (squeeze(t, 60 / 72)[part] < 0.02) t += 0.001;
+    return t;
+  };
+  const order = [starts('right'), starts('left'), starts('ventricles'), starts('arteries')];
+  assert.deepEqual(order, [...order].sort((a, b) => a - b));
 });

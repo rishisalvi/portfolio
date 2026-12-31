@@ -30,12 +30,22 @@ export function trace(t: number, cycle: number, rhythm: Rhythm = 'normal', clock
   return atria + wave(0.172, 0.009, -0.13) + wave(0.2, 0.012, 1) + wave(0.23, 0.011, -0.26) + wave(T_WAVE(cycle), 0.05, 0.25);
 }
 
-/** How hard the ventricles and atria are squeezing, 0 to 1. The atria go first, or not at all in fibrillation. */
-export function squeeze(t: number, cycle: number, rhythm: Rhythm = 'normal'): [ventricles: number, atria: number] {
-  const bump = (start: number, rise: number, fall: number) => {
-    const s = t - start;
-    if (s < 0 || s > rise + fall) return 0;
-    return s < rise ? 0.5 - 0.5 * Math.cos((Math.PI * s) / rise) : 0.5 + 0.5 * Math.cos((Math.PI * (s - rise)) / fall);
+/** When the ventricles start to recover, which is what draws the T wave. */
+export const recovery = (cycle: number) => T_WAVE(cycle);
+
+/** How far each part is into its squeeze, 0 to 1. For the arteries it is how full they are of the blood just pushed out. */
+export function squeeze(t: number, cycle: number, rhythm: Rhythm = 'normal') {
+  const ease = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c); };
+  const bump = (start: number, rise: number, fall: number) => ease((t - start) / rise) * (1 - ease((t - start - rise) / fall));
+  // The ventricles empty quickly at first, stay small until the T wave ends, then spring back. Short beats cut the rest.
+  const end = Math.min(T_WAVE(cycle) + 0.05, cycle - 0.12);
+  const relax = Math.min(0.16, cycle - end);
+  const quick = Math.max(0, (t - 0.21) / (end - 0.21)) ** 0.65;
+  const organised = rhythm === 'fibrillation' ? 0 : 1;
+  return {
+    ventricles: ease(quick) * (1 - ease((t - end) / relax)),
+    right: organised * bump(0.05, 0.08, 0.11),
+    left: organised * bump(0.08, 0.08, 0.11), // the signal has further to go
+    arteries: bump(0.25, 0.1, Math.min(0.32, cycle - 0.35)), // after the valves open
   };
-  return [bump(0.21, 0.11, Math.min(T_WAVE(cycle) - 0.22, cycle - 0.34)), rhythm === 'fibrillation' ? 0 : bump(0.05, 0.08, 0.12)];
 }

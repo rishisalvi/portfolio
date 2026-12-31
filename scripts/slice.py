@@ -12,7 +12,7 @@ import numpy as np
 import trimesh
 import contourpy
 from scipy.interpolate import PchipInterpolator
-from scipy.ndimage import distance_transform_edt, gaussian_filter, grey_closing, map_coordinates
+from scipy.ndimage import distance_transform_edt, gaussian_filter, gaussian_filter1d, grey_closing, map_coordinates
 from scipy.spatial import cKDTree
 from shapely import MultiLineString, contains_xy, line_merge, prepare, set_precision, unary_union
 from shapely.geometry import LineString, Polygon
@@ -33,6 +33,7 @@ def load(name, parts):
             m = scene.geometry[g].copy()
             m.apply_transform(T)
             m.metadata['right_edge'] = 'right' in node and 'marginal' in node
+            m.metadata['name'] = node
             m.metadata['chamber'] = 'ventricle' in node or 'atrium' in node
             found.append((m, clip))
     return found
@@ -587,6 +588,45 @@ def save(name, shape, radius, size, tilt, yaw=0.0, across=False, on_surface=True
     return {'file': name, 'heat': heat.round(3).tolist(), 'radius': radius, 'stretch': stretch, 'tilt': tilt, 'yaw': yaw, 'flat': flat, **more}
 
 
+def beat_map(loops, heart, node):
+    """Which part of the heart each point is on, and when the beat reaches it. Written to beat.bin, four bytes a point:
+    share that is atrium, artery, and vein (the rest is ventricle), then a delay in milliseconds.
+
+    The delay counts from the sinoatrial node in the atria and veins, from the start of the QRS in the ventricles,
+    and from the valves in the arteries. Returns the apex and the middle of the valves, in the page's units.
+    """
+    def cloud(*names):
+        return np.concatenate([m.sample(40000, seed=1) for m, _ in heart if any(n in m.metadata['name'] for n in names)])
+
+    points = loops[..., :3]
+    low, high = points.min((0, 1)), points.max((0, 1))
+    mid, scale = (low + high) / 2, 2.15 / (high - low)[1]
+    flat = points.reshape(-1, 3)
+    right, left = cloud('right_ventricle'), cloud('left_ventricle')
+    clouds = [cloud('atrium'), cloud('aort', 'pulmonary', 'brachiocephalic', 'subclavian', 'carotid'), cloud('vena_cava'), np.concatenate([right, left, cloud('septum')])]
+    away = np.array([cKDTree(c).query(flat)[0] for c in clouds])
+    share = np.exp(-(away - away.min(0)) / 0.0025)
+    # Smoothed along each line, so neighbors move together where two parts meet.
+    share = gaussian_filter1d((share / share.sum(0)).reshape(4, -1, POINTS), 3, mode='wrap').reshape(4, -1)
+
+    valves = (cKDTree(clouds[0]).query(right)[0] < 0.004), (cKDTree(clouds[0]).query(left)[0] < 0.004)
+    base = (right[valves[0]].mean(0) + left[valves[1]].mean(0)) / 2
+    apex = left[np.argmax(np.linalg.norm(left - base, axis=1))]
+    # The signal first surfaces on the front of the right ventricle beside the septum, then near the apex.
+    # It reaches the back of the left ventricle, by the valves, last.
+    front = cloud('septum').mean(0) + (apex - base) * 0.1 + [-0.004, 0, 0.05]
+    starts = right[np.argmin(np.linalg.norm(right - front, axis=1))], apex * 0.8 + base * 0.2 + [0, 0, 0.015]
+    ventricle = np.minimum(np.linalg.norm(flat - starts[0], axis=1), 0.012 + np.linalg.norm(flat - starts[1], axis=1))
+    ventricle = 12 + 68 * ventricle / ventricle[share[3] > 0.5].max()
+    atrium = np.linalg.norm(flat - node, axis=1) / 0.9 * 1000  # 0.9 metres a second
+    artery = np.linalg.norm(flat - base, axis=1) / 4 * 1000  # the pulse travels at about 4 metres a second
+    delay = np.choose(share.argmax(0), [atrium, artery, atrium, ventricle])
+    out = np.c_[share[:3].T * 255, delay.clip(0, 255)].round().astype('u1')
+    (OUT / 'beat.bin').write_bytes(out.tobytes())
+    print('beat', {n: (int((share.argmax(0) == i).sum()), delay[share.argmax(0) == i].min().round(), delay[share.argmax(0) == i].max().round()) for i, n in enumerate(['atria', 'arteries', 'veins', 'ventricles'])})
+    return {'apex': ((apex - mid) * scale).round(3).tolist(), 'valves': ((base - mid) * scale).round(3).tolist()}
+
+
 def main():
     heart = load('3d-vh-f-heart.glb', {'ventricle': ANY, 'atrium': ANY, 'septum': ANY})
     vessels = '3d-vh-f-blood-vasculature.glb'
@@ -637,8 +677,9 @@ def main():
     print('air', states.shape, states.max((0, 1, 2)).round(2))
     single = {k: v for k, v in chest.items() if k not in ('second', 'rest')}
     chest |= {'breathes': True, 'tint': 0.6}
+    beating = solid(heart, coronaries)
     meta = {
-        'ecg': {**save('ecg', (solid(heart, coronaries), node), 0.4, 2.15, 13, 0.12), 'tint': 0.6},
+        'ecg': {**save('ecg', (beating, node), 0.4, 2.15, 13, 0.12), 'tint': 0.6, **beat_map(beating, heart, node)},
         'breast-imaging': {**save('breast-imaging', mammogram(), 1, 2.05, 0, -0.25, on_surface=False, flat=True, rest=0), 'parts': 0, 'faces': True},
         'chest-x-rays': chest,
         'synthetic-x-rays': {**single, 'yaw': 0.0, 'dotted': True, 'rest': 0.5},

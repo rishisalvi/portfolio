@@ -73,14 +73,18 @@ const shared = /* glsl */ `
     float t = clamp(uMix * 1.35 - float(loop) / ${LOOPS}.0 * 0.35, 0.0, 1.0);
     vec3 p = mix(a, b, t * t * (3.0 - 2.0 * t));
     float ventricle = smoothstep(0.15, -0.45, p.y);
-    float atrium = smoothstep(-0.1, 0.1, p.y) * smoothstep(0.4, 0.2, p.y);
+    float atrium = smoothstep(-0.1, 0.1, p.y) * smoothstep(0.55, 0.35, p.y);
     float squeeze = uHeart * (ventricle * uBeat.x * 0.075 + atrium * uBeat.y * 0.04);
     p.xz *= 1.0 - squeeze;
     p += uHeart * uFib * atrium * 0.011 * sin(uClock * vec3(41.0, 53.0, 47.0) + p.yzx * 19.0);
     p.y += uHeart * ventricle * uBeat.x * 0.035;
+    // The great vessels have no beating muscle. They swell and light up as the ventricles push blood into them.
+    float vessel = smoothstep(0.35, 0.6, b.y) * uHeart * uBeat.x;
+    vec3 side = texelFetch(uTo, ivec2((pt + 4) % ${points}, loop), 0).xyz - texelFetch(uTo, ivec2((pt + ${points - 4}) % ${points}, loop), 0).xyz;
+    p.xz += vessel * 0.022 * normalize(vec2(side.z, -side.x) + 1e-7);
     float spot = 1.0 - smoothstep(0.0, uSpot.w, length((heated - uSpot.xyz) * uStretch));
     spot *= mix(1.0 - uState, 1.0, uSettles);
-    vHeat = mix(spot, activation(b), uWaveOn);
+    vHeat = mix(spot, max(activation(b), 0.55 * vessel), uWaveOn);
     if (uPart > -0.5) {
       float strand = float(loop % ${strands});
       bool lit = abs(strand - uPart) < 0.6; // halfway between two strands lights both

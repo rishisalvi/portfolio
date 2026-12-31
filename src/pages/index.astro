@@ -20,7 +20,7 @@ const contact = [
   ['Email', 'mailto:rishi.salvi@berkeley.edu'],
   ['LinkedIn', 'https://linkedin.com/in/rishi-salvi'],
   ['GitHub', 'https://github.com/rishisalvi'],
-  ['Resume', '/files/rishi-salvi-resume.pdf'],
+  ['Resume', '/portfolio/files/rishi-salvi-resume.pdf'],
 ];
 
 const papers = [
@@ -35,7 +35,7 @@ const papers = [
     ],
     href: 'https://ieeexplore.ieee.org/abstract/document/10771053',
     doi: '10.1109/AIxSET62544.2024.00054',
-    more: '/work/ecg/#the-rhythm-model',
+    more: '/portfolio/work/ecg/#the-rhythm-model',
     tone: tone(2),
   },
   {
@@ -49,7 +49,7 @@ const papers = [
     ],
     href: 'https://ieeexplore.ieee.org/abstract/document/10504361',
     doi: '10.1109/AIMHC59811.2024.00016',
-    more: '/work/ecg/#the-bradycardia-models',
+    more: '/portfolio/work/ecg/#the-bradycardia-models',
     tone: tone(1),
   },
 ];
@@ -59,16 +59,16 @@ const posters = [
     title: 'Synthetic data versus augmented data for classifying X-rays and patient records',
     finding: 'Medical datasets are often small and lopsided. I generated **20,000 chest X‑rays** to fill the gaps, then compared them with real and augmented data. Generated scans came out ahead on at least one measure in **six of eight tests**.',
     award: 'Synopsys Championship 2026, 1st Award. California Science and Engineering Fair qualifier.',
-    file: '/files/synthetic-data-poster-2026',
-    more: '/work/synthetic-x-rays/',
+    file: '/portfolio/files/synthetic-data-poster-2026',
+    more: '/portfolio/work/synthetic-x-rays/',
     tone: tone(3),
   },
   {
     title: 'Countering antibiotic resistance with protein analysis and virtual drug screening',
     finding: 'A search that starts with **100,000 protein entries** and ends with one promising drug match, in **under 10 hours** of computing. In simulation, that match bound more tightly than levofloxacin, ciprofloxacin, and azithromycin.',
     award: 'Synopsys Championship 2025, Honorable Mention.',
-    file: '/files/antibiotic-resistance-poster-2025',
-    more: '/work/protein-docking/',
+    file: '/portfolio/files/antibiotic-resistance-poster-2025',
+    more: '/portfolio/work/protein-docking/',
     tone: tone(0),
   },
 ];
@@ -148,7 +148,7 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
           <p>Medicine shouldn't have to wait for something to go wrong.</p>
           <p>I build machine learning systems for biomedical applications, from dataset curation and model development to evaluation and large-scale inference.</p>
           <p class="meta">Bioengineering and EECS at UC Berkeley. Researcher at the Gevaert Lab, Stanford.</p>
-          <p class="actions"><a href="/files/rishi-salvi-resume.pdf">View Resume</a><a href="#work">Explore Projects</a></p>
+          <p class="actions"><a href="/portfolio/files/rishi-salvi-resume.pdf">View Resume</a><a href="#work">Explore Projects</a></p>
         </div>
 
         <nav class="projects" aria-label="Projects">
@@ -245,7 +245,7 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
                   </div>
                 )}
                 {p.data.page ? (
-                  <a class="more" href={`/work/${p.id}/`}>How I did it</a>
+                  <a class="more" href={`/portfolio/work/${p.id}/`}>How I did it</a>
                 ) : (
                   <details>
                     <summary>How I did it</summary>
@@ -325,15 +325,15 @@ const name = (id: string) => projects.find((p) => p.id === id)!.data.title;
           <li style={tone(1)}>
             <h3>Show the reasoning</h3>
             <p>
-              A result is hard to trust if nobody can see where it came from. A model should <a href="/work/ecg/#showing-the-reasoning">point at its evidence</a>,
+              A result is hard to trust if nobody can see where it came from. A model should <a href="/portfolio/work/ecg/#showing-the-reasoning">point at its evidence</a>,
               so the person using it can check it.
             </p>
           </li>
           <li style={tone(2)}>
             <h3>Reach more people</h3>
             <p>
-              Good tools should not stop at the easiest cases. That means <a href="/work/synthetic-x-rays/">conditions with too little data</a>, and{' '}
-              <a href="/work/outreach/">people that messages never reach</a>.
+              Good tools should not stop at the easiest cases. That means <a href="/portfolio/work/synthetic-x-rays/">conditions with too little data</a>, and{' '}
+              <a href="/portfolio/work/outreach/">people that messages never reach</a>.
             </p>
           </li>
         </ul>

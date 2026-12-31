@@ -22,11 +22,11 @@ const { Content } = await render(p);
     <meta property="og:title" content={`${p.data.title}, Rishi Salvi`} />
     <meta property="og:description" content={p.data.result} />
     <meta name="theme-color" content="#0B0D12" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/portfolio/favicon.svg" type="image/svg+xml" />
   </head>
   <body>
     <main class="note" style={tone(index)}>
-      <header><a href={`/#${p.id}`}>← Rishi Salvi</a><a href="/files/rishi-salvi-resume.pdf">Resume</a></header>
+      <header><a href={`/portfolio/#${p.id}`}>← Rishi Salvi</a><a href="/portfolio/files/rishi-salvi-resume.pdf">Resume</a></header>
       <div class="top">
         <div>
           <h1>{p.data.title.replace('X-', 'X\u2011')}</h1>
@@ -36,10 +36,10 @@ const { Content } = await render(p);
           <dl class="figures">{p.data.facts.map(([value, label]) => <div><dt>{value}</dt><dd>{label}</dd></div>)}</dl>
           {p.data.links.length > 0 && <p class="links">{p.data.links.map((l) => <a href={l.href}>{l.label}</a>)}</p>}
         </div>
-        <img src={`/stills/${p.id}.webp`} alt="" />
+        <img src={`/portfolio/stills/${p.id}.webp`} alt="" />
       </div>
       <div class="prose"><Content /></div>
-      <p class="next"><a class="more" href={`/work/${next.id}/`}>Next: {next.data.title}</a></p>
+      <p class="next"><a class="more" href={`/portfolio/work/${next.id}/`}>Next: {next.data.title}</a></p>
     </main>
   </body>
 </html>

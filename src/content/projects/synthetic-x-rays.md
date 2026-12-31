@@ -13,7 +13,7 @@ facts:
   - ["0.28 to 0.53", "recall, best case"]
 slider: { label: "Mix in generated data", from: "All real", to: "All generated" }
 links:
-  - { label: "Poster", href: "/files/synthetic-data-poster-2026.pdf" }
+  - { label: "Poster", href: "/portfolio/files/synthetic-data-poster-2026.pdf" }
 ---
 
 ## The question
@@ -38,7 +38,7 @@ Only diseased images from the training split were used to train the generator, s
 
 The generator is a DCGAN. It turns 100 random numbers into a 256 × 256 X-ray through six layers, starting at 8 × 8 pixels and doubling each time. A second network, the discriminator, tries to tell generated images from real ones, and each improves by competing with the other. Training ran for 300 to 500 epochs.
 
-![Eight generated X-rays in order, from gray noise at epoch 1 to a clear chest X-ray at epoch 500](/figures/generated-by-epoch.webp)
+![Eight generated X-rays in order, from gray noise at epoch 1 to a clear chest X-ray at epoch 500](/portfolio/figures/generated-by-epoch.webp)
 
 *The same generator learning to draw effusion, from epoch 1 to epoch 500. None of these are real patients.*
 

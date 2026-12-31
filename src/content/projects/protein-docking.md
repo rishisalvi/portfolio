@@ -13,7 +13,7 @@ facts:
   - ["−5.126", "kcal/mol, best match"]
 slider: { label: "Move the drug into the protein", from: "Apart", to: "Bound" }
 links:
-  - { label: "Poster", href: "/files/antibiotic-resistance-poster-2025.pdf" }
+  - { label: "Poster", href: "/portfolio/files/antibiotic-resistance-poster-2025.pdf" }
 ---
 
 ## The question
@@ -39,11 +39,11 @@ Each model has two encoders. One turns a drug's structure into numbers, and the 
 
 I compared 18 models built with DeepPurpose, some trained by me and some pretrained. The model with a CNN on both sides gave the strongest single prediction, a Kd of 0.0118, where lower means tighter. After 50 epochs, it had a mean squared error of 0.412, a Pearson correlation of 0.614, and a concordance index of 0.706.
 
-![Line chart of training and validation loss over 50 epochs, both falling from about 0.7 with large swings](/figures/binding-loss.webp)
+![Line chart of training and validation loss over 50 epochs, both falling from about 0.7 with large swings](/portfolio/figures/binding-loss.webp)
 
 *Training and validation loss. Both fall overall, but validation loss swings a lot from epoch to epoch.*
 
-![Line chart over 50 epochs: validation error falls from 0.8 to under 0.5 while Pearson correlation and concordance index rise](/figures/binding-metrics.webp)
+![Line chart over 50 epochs: validation error falls from 0.8 to under 0.5 while Pearson correlation and concordance index rise](/portfolio/figures/binding-metrics.webp)
 
 *Error falls while correlation and ranking quality rise.*
 
@@ -57,7 +57,7 @@ I tested the top matches a second way, by simulating the physical fit in AutoDoc
 | Levofloxacin | −4.817 |
 | Ciprofloxacin | −4.69 |
 
-![A drug molecule in green sitting inside the binding box of a protein drawn as ribbons](/figures/docking-best.webp)
+![A drug molecule in green sitting inside the binding box of a protein drawn as ribbons](/portfolio/figures/docking-best.webp)
 
 *The best match in its docked position. More negative energy means a tighter fit.*
 

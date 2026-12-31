@@ -8,7 +8,7 @@ mkdirSync(new URL('public/stills/', root), { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu'] });
 await Promise.all(Object.keys(shapes).map(async (name) => {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  await page.goto('http://localhost:4377/');
+  await page.goto('http://localhost:4377/portfolio/');
   await page.waitForSelector('canvas');
   await page.addStyleTag({ content: 'html, body { background: transparent !important } .hero > :not(.stage), main > :not(.hero), footer { visibility: hidden }' + (name === 'brain' ? '.hero { visibility: hidden } main > #about { visibility: visible } #about .mind > :not(.view) { visibility: hidden }' : '') });
   const stage = page.locator(name === 'brain' ? '.mind .stage' : '.hero .stage');

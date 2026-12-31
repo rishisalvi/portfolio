@@ -46,21 +46,21 @@ const shared = /* glsl */ `
   out float vHeat;
   out float vY;
   out float vDepth;
-  out float vX;
   out float vTouch;
 
   // The heart's electrical wave: sinoatrial node, across the atria, a pause, then out from the septum.
   float activation(vec3 p) {
-    float ventricle = smoothstep(-0.1, 0.12, p.x + 0.2 - p.y * 0.6);
+    // The vessels on top move with the atria they join, so the beat has no seam.
+    float ventricle = smoothstep(-0.1, 0.12, p.x + 0.2 - p.y * 0.6) * smoothstep(0.6, 0.35, p.y);
     vec3 node = vec3(-0.05, 0.1, 0.0), apex = vec3(0.45, -0.95, 0.15);
     float along = clamp(dot(p - node, apex - node) / dot(apex - node, apex - node), 0.0, 1.0);
     float reach = distance(p, mix(node, apex, along));
     float start = mix(0.02 + 0.09 * distance(p, uSpot.xyz), 0.17 + 0.07 * (1.0 - along) + 0.08 * reach, ventricle);
     // In fibrillation small waves wander over the atria and never line up.
     float wander = sin(p.x * 14.0 + uClock * 9.0) * sin(p.y * 17.0 - uClock * 7.0) * sin(p.z * 15.0 + uClock * 11.0);
-    if (uFib > 0.5 && ventricle < 0.5) return smoothstep(0.05, 0.5, wander) * 0.8 * smoothstep(0.62, 0.4, p.y);
+    if (uFib > 0.5 && ventricle < 0.5) return smoothstep(0.05, 0.5, wander) * 0.8;
     float since = uWave - start;
-    return smoothstep(-0.025, 0.0, since) * exp(-max(since, 0.0) / 0.13) * smoothstep(0.62, 0.4, p.y);
+    return smoothstep(-0.025, 0.0, since) * exp(-max(since, 0.0) / 0.13);
   }
 
   vec4 place(int loop, int pt) {
@@ -73,24 +73,19 @@ const shared = /* glsl */ `
     float t = clamp(uMix * 1.35 - float(loop) / ${LOOPS}.0 * 0.35, 0.0, 1.0);
     vec3 p = mix(a, b, t * t * (3.0 - 2.0 * t));
     float ventricle = smoothstep(0.15, -0.45, p.y);
-    float atrium = smoothstep(-0.1, 0.1, p.y) * smoothstep(0.55, 0.35, p.y);
-    float squeeze = uHeart * (ventricle * uBeat.x * 0.075 + atrium * uBeat.y * 0.04);
+    float atrium = smoothstep(-0.1, 0.1, p.y);
+    float squeeze = uHeart * (ventricle * uBeat.x * 0.075 + atrium * uBeat.y * 0.06);
     p.xz *= 1.0 - squeeze;
     p += uHeart * uFib * atrium * 0.011 * sin(uClock * vec3(41.0, 53.0, 47.0) + p.yzx * 19.0);
     p.y += uHeart * ventricle * uBeat.x * 0.035;
-    // The great vessels have no beating muscle. They swell and light up as the ventricles push blood into them.
-    float vessel = smoothstep(0.35, 0.6, b.y) * uHeart * uBeat.x;
-    vec3 side = texelFetch(uTo, ivec2((pt + 4) % ${points}, loop), 0).xyz - texelFetch(uTo, ivec2((pt + ${points - 4}) % ${points}, loop), 0).xyz;
-    p.xz += vessel * 0.022 * normalize(vec2(side.z, -side.x) + 1e-7);
     float spot = 1.0 - smoothstep(0.0, uSpot.w, length((heated - uSpot.xyz) * uStretch));
     spot *= mix(1.0 - uState, 1.0, uSettles);
-    vHeat = mix(spot, max(activation(b), 0.55 * vessel), uWaveOn);
+    vHeat = mix(spot, activation(b), uWaveOn);
     if (uPart > -0.5) {
       float strand = float(loop % ${strands});
       bool lit = abs(strand - uPart) < 0.6; // halfway between two strands lights both
       vHeat = lit ? 0.3 + 0.55 * float(loop / ${strands}) / ${levels}.0 : 0.0;
     }
-    vX = b.x;
     vY = p.y;
     vec4 view = modelViewMatrix * vec4(p, 1.0);
     vDepth = view.z;
@@ -137,11 +132,14 @@ const lineVertex = /* glsl */ `
   uniform int uStep;
   out float vLight;
   flat out int vPoint;
+  flat out float vTurn;
   void main() {
     int loop = gl_InstanceID / ${points};
     loop = (loop / ${strands}) * uStep * ${strands} + loop % ${strands};
     int pt = gl_InstanceID % ${points};
     vPoint = pt;
+    // When this small patch, three lines tall, turns synthetic, 0 to 1. The steps spread any share evenly over the whole drawing.
+    vTurn = fract(float(loop / ${strands} / 3) * 0.7549 + float(pt / 8) * 0.5698 + float(loop % ${strands}) * 0.382);
     vec4 far = place(loop, (pt + 1) % ${points});
     vec4 near = place(loop, pt);
     if (position.x > 0.5) place(loop, (pt + 1) % ${points});
@@ -164,11 +162,11 @@ const ramp = /* glsl */ `vec3 ramp(float h) {
 `;
 const lineFragment = /* glsl */ `
   precision highp float;
-  uniform float uTint, uHeatOn, uScan, uDistance, uDots, uCut;
+  uniform float uTint, uHeatOn, uScan, uDistance, uDots, uState;
   in float vLight;
-  in float vX;
   in float vTouch;
   flat in int vPoint;
+  flat in float vTurn;
   in float vHeat;
   in float vY;
   in float vDepth;
@@ -178,14 +176,15 @@ const lineFragment = /* glsl */ `
   ${ramp}
   void main() {
     if (vY < uScan) discard;
-    if (uDots > 0.5 && vX > uCut && vPoint % 2 == 1) discard;
+    float synthetic = uDots * clamp((uState * 1.04 - vTurn) / 0.04, 0.0, 1.0);
     float far = smoothstep(0.1, 1.3, -vDepth - uDistance);
     // Light side bone, shaded side violet.
     vec3 tissue = tissueAt(vY);
     vec3 lit = mix(mix(shade, bone, smoothstep(0.4, 0.85, vLight)), mix(tissue, bone, 0.3 * smoothstep(0.7, 1.0, vLight)), uTint);
     vec3 c = mix(dark, lit, vLight * (1.0 - far * 0.45) * (1.0 - uHeatOn * mix(0.28, 0.1, uTint)));
-    float heat = uDots > 0.5 ? 0.75 * smoothstep(uCut - 0.05, uCut + 0.9, vX) : vHeat;
+    float heat = uDots > 0.5 ? synthetic * (0.52 + 0.2 * vTurn) : vHeat;
     c = mix(c, ramp(heat) * mix(1.0, clamp(vLight * 1.15, 0.3, 1.0), uTint), uHeatOn * smoothstep(0.02, 0.14, heat));
+    if (vPoint % 2 == 1) c = mix(c, dark, 0.7 * synthetic); // synthetic lines are dashed
     c = mix(c, ramp(vTouch), smoothstep(0.12, 0.5, vTouch));
     float pass = 1.0 - (vY - uScan) / 0.45;
     if (pass > 0.0) c = mix(c, ramp(pass), smoothstep(0.0, 0.2, pass));
@@ -365,7 +364,7 @@ export async function start(stage: HTMLElement, { first, onBeat, onBreath, onSta
 
   const uniforms = {
     uFrom: { value: to.texture }, uTo: { value: to.texture }, uSecond: { value: second.texture },
-    uMix: { value: 1 }, uState: { value: 0 }, uSettles: { value: 1 }, uAspect: { value: 1 }, uCut: { value: 0 }, uFib: { value: 0 }, uClock: { value: 0 }, uFlow: { value: 0 }, uTint: { value: specs[shown].tint ?? 0 }, uShow: { value: 0 }, uPart: { value: -1 },
+    uMix: { value: 1 }, uState: { value: 0 }, uSettles: { value: 1 }, uAspect: { value: 1 }, uFib: { value: 0 }, uClock: { value: 0 }, uFlow: { value: 0 }, uTint: { value: specs[shown].tint ?? 0 }, uShow: { value: 0 }, uPart: { value: -1 },
     uStrips: { value: 0 }, uPulse: { value: new Vector3(0, 0, 9) }, uHeart: { value: shown === 'ecg' ? 1 : 0 },
     uBeat: { value: new Vector2() }, uWave: { value: 0 }, uWaveOn: { value: 0 },
     uSpot: { value: new Vector4(0, 0, 0, 1) }, uStretch: { value: new Vector3(1, 1, 1) },
@@ -521,7 +520,6 @@ export async function start(stage: HTMLElement, { first, onBeat, onBreath, onSta
     }
     uniforms.uShow.value = spec.breathes ? Math.min(1, Math.max(0, (sinceMorph - MORPH) / 0.3)) : 0;
     air.visible = uniforms.uShow.value > 0;
-    uniforms.uCut.value = 1.2 - 2.4 * uniforms.uState.value;
     uniforms.uPulse.value.z += dt;
     uniforms.uWaveOn.value = shown === 'ecg' ? 1 : 0;
     if (!paused && intro > 1.7) {
